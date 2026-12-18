@@ -4,3 +4,4 @@
 
 void painelIniciar();                      // desenha o fundo fixo (uma vez)
 void painelAtualizar(const Leituras& l);   // redesenha os valores (varias vezes por segundo)
+bool painelTocouParametros(int16_t x, int16_t y);   // o toque caiu no botao PARAMETROS?

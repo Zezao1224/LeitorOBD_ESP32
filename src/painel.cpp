@@ -17,22 +17,15 @@
 
 #include <Arduino.h>
 #include "painel.h"
-#include "tela.h"
+#include "ui.h"
 
 // ---------------------------------------------------------------------------
 // Cores e geometria
 // ---------------------------------------------------------------------------
-static const uint16_t COR_FUNDO = TFT_BLACK;
-static const uint16_t COR_CARTAO = 0x18E3;   // cinza azulado escuro
-static const uint16_t COR_BORDA  = 0x39E7;   // cinza medio
-static const uint16_t COR_ROTULO = 0x9CF3;   // cinza claro
 static const uint16_t COR_TRILHO = 0x2945;   // fundo das barras
 
 static const uint16_t COR_FRIO    = 0x5D1F;      // azul
-static const uint16_t COR_OK      = 0x2E89;      // verde
 static const uint16_t COR_ATENCAO = TFT_YELLOW;
-static const uint16_t COR_ALERTA  = 0xF8A2;      // vermelho
-static const uint16_t COR_RICA    = 0xFD20;      // laranja
 
 // Posicoes dos cartoes na tela
 static const int16_t LAMBDA_X = 4,   LAMBDA_Y = 28,  LAMBDA_W = 312, LAMBDA_H = 104;
@@ -204,3 +197,6 @@ void painelAtualizar(const Leituras& l) {
   desenharTemp(FAIXA_OLEO, l.oleoC, OLEO_X);
   desenharTemp(FAIXA_AGUA, l.aguaC, AGUA_X);
 }
+
+// Provisorio: o botao entra na feature de parametros
+bool painelTocouParametros(int16_t x, int16_t y) { return false; }
