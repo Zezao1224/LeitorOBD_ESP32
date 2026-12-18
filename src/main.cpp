@@ -5,6 +5,7 @@
 //   2. Tela de conexao: Bluetooth OBD2 ou simulado (conexao.cpp)
 //   3. Painel com lambda, temperatura do oleo e da agua (painel.cpp)
 //      O botao PARAMETROS do painel abre os ajustes (parametros.cpp)
+//      O botao CONEXAO volta para a tela do passo 2
 //
 // Organizacao dos arquivos:
 //   main.cpp      -> liga a tela e chama as outras partes
@@ -57,9 +58,14 @@ void setup() {
 
 void loop() {
   int16_t x, y;
-  if (toqueNovo(x, y) && painelTocouParametros(x, y)) {
-    mostrarParametros();
-    painelIniciar();           // redesenha o painel, ja com os novos limites
+  if (toqueNovo(x, y)) {
+    if (painelTocouConexao(x, y)) {
+      escolherConexao();
+      painelIniciar();         // redesenha o painel
+    } else if (painelTocouParametros(x, y)) {
+      mostrarParametros();
+      painelIniciar();         // redesenha o painel, ja com os novos limites
+    }
   }
 
   static uint32_t ultimo = 0;

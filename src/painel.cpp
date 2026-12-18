@@ -1,7 +1,7 @@
 // Painel principal (tela em paisagem, 320 x 240)
 //
 //  +--------------------------------------------------+
-//  | LEITOR OBD       [PARAMETROS]         SIMULADO   |  <- cabecalho
+//  | [< CONEXAO]      [PARAMETROS]         SIMULADO   |  <- cabecalho
 //  +--------------------------------------------------+
 //  | LAMBDA                               [ IDEAL ]   |
 //  |  1.00                          AFR    14.7       |  <- cartao lambda
@@ -37,7 +37,8 @@ static const int16_t AGUA_X   = 162;
 static const float LAMBDA_MIN = 0.70f, LAMBDA_MAX = 1.30f;
 static const float AFR_GASOLINA = 14.7f;   // lambda 1.00 = 14,7 partes de ar para 1 de gasolina
 
-// Botao no meio do cabecalho (entre o titulo e o SIMULADO / AO VIVO)
+// Botoes do cabecalho (a direita deles fica o SIMULADO / AO VIVO)
+static const Botao BT_CONEXAO    = { 4, 2, 88, 19, "< CONEXAO" };
 static const Botao BT_PARAMETROS = { 104, 2, 106, 19, "PARAMETROS" };
 
 static TFT_eSprite sprLambda = TFT_eSprite(&tft);
@@ -169,14 +170,12 @@ void painelIniciar() {
   tft.fillScreen(COR_FUNDO);
 
   // Cabecalho fixo
-  tft.setTextDatum(TL_DATUM);
-  tft.setTextColor(TFT_WHITE, COR_FUNDO);
-  tft.drawString("LEITOR OBD", 8, 4, 2);
+  BT_CONEXAO.desenhar();
   BT_PARAMETROS.desenhar();
   tft.drawFastHLine(0, 23, tft.width(), COR_BORDA);
 
   // As sprites ocupam RAM: 312x104 + 154x100 pixels x 2 bytes = ~95 KB
-  // Na volta da tela de parametros elas ja existem e createSprite so as reaproveita.
+  // Na volta das outras telas elas ja existem e createSprite so as reaproveita.
   if (!sprLambda.createSprite(LAMBDA_W, LAMBDA_H) || !sprTemp.createSprite(TEMP_W, TEMP_H)) {
     Serial.println("ERRO: sem RAM para as sprites do painel");
   }
@@ -195,7 +194,11 @@ void painelAtualizar(const Leituras& l) {
   desenharTemp("AGUA", config.agua, AGUA_MAXIMO, l.aguaC, AGUA_X);
 }
 
-// A area de toque e maior que o desenho: o botao e baixo para acertar com o dedo
+// A area de toque e maior que o desenho: os botoes sao baixos para acertar com o dedo
+bool painelTocouConexao(int16_t x, int16_t y) {
+  return x < 92 && y < 40;
+}
+
 bool painelTocouParametros(int16_t x, int16_t y) {
   return x >= 92 && x < 222 && y < 40;
 }

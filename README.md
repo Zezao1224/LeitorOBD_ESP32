@@ -9,7 +9,7 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
 - Abertura: a imagem 1 acende suavemente, fica 1 s, pisca com a imagem 2 até ela assumir
   e a imagem 2 apaga suavemente. Tempos no começo de `src/abertura.cpp`.
 - Conexão: escolha entre **Bluetooth OBD2** (só o layout, ainda em desenvolvimento) e
-  **Simulado** (valores de teste).
+  **Simulado** (valores de teste). O botão **CONEXAO** no topo do painel volta para esta tela.
 - Painel:
   - **Lambda** em destaque, com AFR (gasolina, 14,7), estado RICA / IDEAL / POBRE e barra de 0,70 a 1,30
   - **Óleo** e **Água** em °C, com estado FRIO / OK / ATENCAO / ALERTA e barra
