@@ -3,6 +3,9 @@
 Painel para sonda lambda, temperatura do óleo e da água, com a biblioteca **TFT_eSPI**
 na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
 
+![Uploading image.png…]()
+
+
 <!-- Print do layout: salve como docs/layout.png e troque esta linha por: ![Layout do painel](docs/layout.png) -->
 
 ## O que aparece na tela
