@@ -8,6 +8,10 @@ struct LimitesTemp {
   float frio, ok, atencao;
 };
 
+// Fim de escala das barras do painel; os limites ficam sempre abaixo disso
+static const float OLEO_MAXIMO = 150.0f;
+static const float AGUA_MAXIMO = 130.0f;
+
 struct Config {
   float lambdaRica  = 0.95f;   // abaixo = RICA
   float lambdaPobre = 1.05f;   // acima = POBRE; entre os dois = IDEAL
@@ -20,3 +24,4 @@ extern Config config;
 
 void configCarregar();   // le da memoria (ou usa os padroes acima)
 void configSalvar();     // grava na memoria
+bool configValida(const Config& c);   // limites na ordem certa e dentro da faixa?

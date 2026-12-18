@@ -1,7 +1,7 @@
 // Painel principal (tela em paisagem, 320 x 240)
 //
 //  +--------------------------------------------------+
-//  | LEITOR OBD                            SIMULADO   |  <- cabecalho
+//  | LEITOR OBD       [PARAMETROS]         SIMULADO   |  <- cabecalho
 //  +--------------------------------------------------+
 //  | LAMBDA                               [ IDEAL ]   |
 //  |  1.00                          AFR    14.7       |  <- cartao lambda
@@ -17,6 +17,7 @@
 
 #include <Arduino.h>
 #include "painel.h"
+#include "config.h"   // limites de lambda e temperatura
 #include "ui.h"
 
 // ---------------------------------------------------------------------------
@@ -34,16 +35,10 @@ static const int16_t AGUA_X   = 162;
 
 // Faixa da barra do lambda
 static const float LAMBDA_MIN = 0.70f, LAMBDA_MAX = 1.30f;
-static const float LAMBDA_RICA = 0.95f, LAMBDA_POBRE = 1.05f;   // entre eles = ideal
 static const float AFR_GASOLINA = 14.7f;   // lambda 1.00 = 14,7 partes de ar para 1 de gasolina
 
-// Faixas das temperaturas: abaixo de "frio" = FRIO, ate "ok" = OK, ate "atencao" = ATENCAO, acima = ALERTA
-struct FaixaTemp {
-  const char* nome;
-  float frio, ok, atencao, maximo;
-};
-static const FaixaTemp FAIXA_OLEO = { "OLEO", 80.0f, 120.0f, 135.0f, 150.0f };
-static const FaixaTemp FAIXA_AGUA = { "AGUA", 70.0f, 100.0f, 108.0f, 130.0f };
+// Botao no meio do cabecalho (entre o titulo e o SIMULADO / AO VIVO)
+static const Botao BT_PARAMETROS = { 104, 2, 106, 19, "PARAMETROS" };
 
 static TFT_eSprite sprLambda = TFT_eSprite(&tft);
 static TFT_eSprite sprTemp   = TFT_eSprite(&tft);   // reaproveitada para oleo e agua
@@ -83,9 +78,9 @@ static void desenharLambda(float lambda) {
   // Estado da mistura
   const char* estado;
   uint16_t cor;
-  if (lambda < LAMBDA_RICA)       { estado = "RICA";  cor = COR_RICA; }
-  else if (lambda > LAMBDA_POBRE) { estado = "POBRE"; cor = COR_ALERTA; }
-  else                            { estado = "IDEAL"; cor = COR_OK; }
+  if (lambda < config.lambdaRica)       { estado = "RICA";  cor = COR_RICA; }
+  else if (lambda > config.lambdaPobre) { estado = "POBRE"; cor = COR_ALERTA; }
+  else                                  { estado = "IDEAL"; cor = COR_OK; }
 
   // Rotulo
   s.setTextDatum(TL_DATUM);
@@ -109,8 +104,8 @@ static void desenharLambda(float lambda) {
 
   // Barra: zona rica | ideal | pobre, com um marcador no valor atual
   const int16_t bx = 12, bw = LAMBDA_W - 24, by = 82, bh = 8;
-  const int16_t xRica  = mapear(LAMBDA_RICA,  LAMBDA_MIN, LAMBDA_MAX, bx, bx + bw);
-  const int16_t xPobre = mapear(LAMBDA_POBRE, LAMBDA_MIN, LAMBDA_MAX, bx, bx + bw);
+  const int16_t xRica  = mapear(config.lambdaRica,  LAMBDA_MIN, LAMBDA_MAX, bx, bx + bw);
+  const int16_t xPobre = mapear(config.lambdaPobre, LAMBDA_MIN, LAMBDA_MAX, bx, bx + bw);
   s.fillRect(bx,     by, xRica - bx,      bh, 0x6200);   // laranja escuro
   s.fillRect(xRica,  by, xPobre - xRica,  bh, 0x0300);   // verde escuro
   s.fillRect(xPobre, by, bx + bw - xPobre, bh, 0x6000);  // vermelho escuro
@@ -133,20 +128,20 @@ static void desenharLambda(float lambda) {
 // ---------------------------------------------------------------------------
 // Cartao de temperatura (o mesmo desenho serve para oleo e agua)
 // ---------------------------------------------------------------------------
-static void desenharTemp(const FaixaTemp& f, float tempC, int16_t xTela) {
+static void desenharTemp(const char* nome, const LimitesTemp& lim, float maximo, float tempC, int16_t xTela) {
   TFT_eSprite& s = sprTemp;
   fundoCartao(s);
 
   const char* estado;
   uint16_t cor;
-  if (tempC < f.frio)         { estado = "FRIO";    cor = COR_FRIO; }
-  else if (tempC <= f.ok)     { estado = "OK";      cor = COR_OK; }
-  else if (tempC <= f.atencao){ estado = "ATENCAO"; cor = COR_ATENCAO; }
-  else                        { estado = "ALERTA";  cor = COR_ALERTA; }
+  if (tempC < lim.frio)          { estado = "FRIO";    cor = COR_FRIO; }
+  else if (tempC <= lim.ok)      { estado = "OK";      cor = COR_OK; }
+  else if (tempC <= lim.atencao) { estado = "ATENCAO"; cor = COR_ATENCAO; }
+  else                           { estado = "ALERTA";  cor = COR_ALERTA; }
 
   s.setTextDatum(TL_DATUM);
   s.setTextColor(COR_ROTULO);
-  s.drawString(f.nome, 10, 8, 2);
+  s.drawString(nome, 10, 8, 2);
   s.setTextDatum(TR_DATUM);
   s.setTextColor(cor);
   s.drawString(estado, TEMP_W - 10, 8, 2);
@@ -160,10 +155,10 @@ static void desenharTemp(const FaixaTemp& f, float tempC, int16_t xTela) {
   s.setTextDatum(TL_DATUM);
   s.drawString("C", 118, 30, 4);
 
-  // Barra de 0 ate o maximo da faixa
+  // Barra de 0 ate o maximo
   const int16_t bx = 10, bw = TEMP_W - 20, by = 84, bh = 8;
   s.fillRoundRect(bx, by, bw, bh, 3, COR_TRILHO);
-  const int16_t preenchido = mapear(tempC, 0, f.maximo, 0, bw);
+  const int16_t preenchido = mapear(tempC, 0, maximo, 0, bw);
   if (preenchido > 0) s.fillRoundRect(bx, by, preenchido, bh, 3, cor);
 
   s.pushSprite(xTela, TEMP_Y);
@@ -177,9 +172,11 @@ void painelIniciar() {
   tft.setTextDatum(TL_DATUM);
   tft.setTextColor(TFT_WHITE, COR_FUNDO);
   tft.drawString("LEITOR OBD", 8, 4, 2);
+  BT_PARAMETROS.desenhar();
   tft.drawFastHLine(0, 23, tft.width(), COR_BORDA);
 
   // As sprites ocupam RAM: 312x104 + 154x100 pixels x 2 bytes = ~95 KB
+  // Na volta da tela de parametros elas ja existem e createSprite so as reaproveita.
   if (!sprLambda.createSprite(LAMBDA_W, LAMBDA_H) || !sprTemp.createSprite(TEMP_W, TEMP_H)) {
     Serial.println("ERRO: sem RAM para as sprites do painel");
   }
@@ -194,9 +191,11 @@ void painelAtualizar(const Leituras& l) {
   tft.setTextPadding(0);
 
   desenharLambda(l.lambda);
-  desenharTemp(FAIXA_OLEO, l.oleoC, OLEO_X);
-  desenharTemp(FAIXA_AGUA, l.aguaC, AGUA_X);
+  desenharTemp("OLEO", config.oleo, OLEO_MAXIMO, l.oleoC, OLEO_X);
+  desenharTemp("AGUA", config.agua, AGUA_MAXIMO, l.aguaC, AGUA_X);
 }
 
-// Provisorio: o botao entra na feature de parametros
-bool painelTocouParametros(int16_t x, int16_t y) { return false; }
+// A area de toque e maior que o desenho: o botao e baixo para acertar com o dedo
+bool painelTocouParametros(int16_t x, int16_t y) {
+  return x >= 92 && x < 222 && y < 40;
+}
