@@ -8,10 +8,14 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
 ## O que aparece na tela
 - Abertura: a imagem 1 acende suavemente, fica 1 s, pisca com a imagem 2 até ela assumir
   e a imagem 2 apaga suavemente. Tempos no começo de `src/abertura.cpp`.
+- Conexão: escolha entre **Bluetooth OBD2** (só o layout, ainda em desenvolvimento) e
+  **Simulado** (valores de teste).
 - Painel:
   - **Lambda** em destaque, com AFR (gasolina, 14,7), estado RICA / IDEAL / POBRE e barra de 0,70 a 1,30
   - **Óleo** e **Água** em °C, com estado FRIO / OK / ATENCAO / ALERTA e barra
   - "SIMULADO" no canto enquanto os valores forem de teste
+- Parâmetros (botão **PARAMETROS** no topo do painel): limites de lambda, óleo e água, e qual
+  logo começa a abertura. Fica salvo na memória da placa ao tocar em **VOLTAR**.
 
 ## Arquivos
 | Arquivo | O que faz |
@@ -19,9 +23,14 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
 | `src/main.cpp` | Liga a tela e chama as outras partes |
 | `src/abertura.cpp` | Animação de abertura |
 | `src/sensores.cpp` | De onde vêm os valores. **Hoje são simulados**; a leitura real entra aqui |
-| `src/painel.cpp` | Desenho do painel, cores e faixas de alerta |
+| `src/painel.cpp` | Desenho do painel |
+| `src/conexao.cpp` | Tela de conexão: Bluetooth OBD2 ou simulado |
+| `src/parametros.cpp` | Tela de parâmetros |
+| `src/config.h` / `config.cpp` | Valores padrão dos parâmetros e gravação na memória |
+| `src/toque.cpp` | Leitura do toque (placa real e simulador) |
+| `src/ui.h` | Cores e botão comuns a todas as telas |
 
-Faixas de alerta (em `painel.cpp`): lambda ideal entre 0,95 e 1,05; óleo OK de 80 a 120 °C;
+Faixas de alerta padrão (em `config.h`, ajustáveis na tela de parâmetros): lambda ideal entre 0,95 e 1,05; óleo OK de 80 a 120 °C;
 água OK de 70 a 100 °C.
 
 ## Como trocar a logo
@@ -53,7 +62,7 @@ Uma logo de 180x180 ocupa ~63 KB do firmware.
 4. Opcional: abra o **Serial Monitor** (ícone de tomada) para ver as mensagens.
 
 ## Como rodar sem a placa (simulador Wokwi)
-O projeto já vem com `diagram.json` (um ESP32 ligado a uma tela ILI9341 nos mesmos pinos da CYD)
+O projeto já vem com `diagram.json` (um ESP32 ligado a uma tela ILI9341 com toque, nos mesmos pinos de tela da CYD)
 e `wokwi.toml` (aponta para o firmware compilado).
 
 1. No VS Code, instale a extensão **Wokwi Simulator** (Wokwi.wokwi-vscode).
@@ -62,7 +71,8 @@ e `wokwi.toml` (aponta para o firmware compilado).
 4. Abra o `diagram.json` ou faça `F1` → **Wokwi: Start Simulator**.
 
 Depois de cada mudança no código: compile de novo e o simulador recarrega.
-Limitações: a placa simulada é um ESP32 comum + tela, sem o touch, o LED RGB e o LDR da CYD.
+Limitações: a placa simulada é um ESP32 comum + tela, sem o LED RGB e o LDR da CYD.
+O chip de toque do simulador é diferente do da placa; o firmware detecta qual dos dois está presente.
 
 ## Como a TFT_eSPI funciona
 - **Configuração** (quais pinos, qual driver): fica em `platformio.ini`, nos `build_flags`.
@@ -79,4 +89,5 @@ Limitações: a placa simulada é um ESP32 comum + tela, sem o touch, o LED RGB 
 |---|---|
 | Tela branca/preta | Confira `TFT_BL=21`; teste trocar `ILI9341_2_DRIVER` por `ILI9341_DRIVER` |
 | Cores invertidas | Adicione `tft.invertDisplay(true);` depois de `tft.init()` |
+| Toque fora do lugar | Ajuste os valores `CRU_*` em `src/toque.cpp` |
 | Não grava | Segure BOOT durante o upload; instale o driver CH340 |
