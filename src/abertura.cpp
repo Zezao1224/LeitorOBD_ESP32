@@ -1,5 +1,7 @@
 // Animacao de abertura
 //
+// "Imagem 1" e a logo escolhida na tela de parametros; "imagem 2" e a outra.
+//
 //   1. Imagem 1 aparece suavemente (fade-in)
 //   2. Fica 1 s em 100%
 //   3. Comeca a piscar com a imagem 2, que vai ganhando espaco ate assumir
@@ -7,6 +9,7 @@
 
 #include <Arduino.h>
 #include "abertura.h"
+#include "config.h"
 #include "tela.h"
 // Logos geradas por tools/converter_logo.py.
 // Se existirem as suas (src/marca/, fora do git), usa elas;
@@ -29,8 +32,8 @@ struct Imagem {
   uint16_t h;
 };
 
-static const Imagem IMG_1 = { logo,  LOGO_W,  LOGO_H  };
-static const Imagem IMG_2 = { logo2, LOGO2_W, LOGO2_H };
+static const Imagem LOGO_1 = { logo,  LOGO_W,  LOGO_H  };
+static const Imagem LOGO_2 = { logo2, LOGO2_W, LOGO2_H };
 
 // Tempos da abertura (em milissegundos) - ajuste a vontade
 static const uint32_t FADE_IN_MS  = 1200;   // imagem 1 acendendo
@@ -124,14 +127,19 @@ static void piscarAte(const Imagem& de, const Imagem& para, uint32_t duracaoMs) 
 }
 
 void mostrarAbertura() {
+  // A logo escolhida comeca; a outra assume no final
+  const bool trocar = (config.logoInicial == 2);
+  const Imagem& img1 = trocar ? LOGO_2 : LOGO_1;
+  const Imagem& img2 = trocar ? LOGO_1 : LOGO_2;
+
   randomSeed(esp_random());   // piscadas diferentes a cada vez que liga
   tft.fillScreen(TFT_BLACK);
 
-  fade(IMG_1, FADE_IN_MS, true);       // 1. imagem 1 acende
+  fade(img1, FADE_IN_MS, true);        // 1. imagem 1 acende
   delay(LOGO_MS);                      // 2. fica 100%
-  piscarAte(IMG_1, IMG_2, PISCAR_MS);  // 3. pisca ate a imagem 2 assumir
+  piscarAte(img1, img2, PISCAR_MS);    // 3. pisca ate a imagem 2 assumir
   delay(LOGO2_MS);                     // 4. imagem 2 parada um instante
-  fade(IMG_2, FADE_OUT_MS, false);     // 5. imagem 2 apaga
+  fade(img2, FADE_OUT_MS, false);      // 5. imagem 2 apaga
 
   tft.fillScreen(TFT_BLACK);
 }
