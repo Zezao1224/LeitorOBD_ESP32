@@ -43,11 +43,11 @@ static bool lerSimulador(int16_t& x, int16_t& y) {
   for (uint8_t& b : d) b = Wire.read();
   if ((d[0] & 0x0F) == 0) return false;
 
-  // O chip conta em retrato e de cabeca para baixo; aqui vira paisagem
+  // O chip conta em retrato (240x320); aqui vira paisagem (320x240)
   const int16_t cruX = ((d[1] & 0x0F) << 8) | d[2];
   const int16_t cruY = ((d[3] & 0x0F) << 8) | d[4];
-  x = 319 - cruY;
-  y = cruX;
+  x = cruY;
+  y = 239 - cruX;
   return true;
 }
 
