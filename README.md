@@ -1,0 +1,82 @@
+# Leitor OBD ESP32: ESP32-2432S028R (Cheap Yellow Display)
+
+Painel para sonda lambda, temperatura do óleo e da água, com a biblioteca **TFT_eSPI**
+na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
+
+<!-- Print do layout: salve como docs/layout.png e troque esta linha por: ![Layout do painel](docs/layout.png) -->
+
+## O que aparece na tela
+- Abertura: a imagem 1 acende suavemente, fica 1 s, pisca com a imagem 2 até ela assumir
+  e a imagem 2 apaga suavemente. Tempos no começo de `src/abertura.cpp`.
+- Painel:
+  - **Lambda** em destaque, com AFR (gasolina, 14,7), estado RICA / IDEAL / POBRE e barra de 0,70 a 1,30
+  - **Óleo** e **Água** em °C, com estado FRIO / OK / ATENCAO / ALERTA e barra
+  - "SIMULADO" no canto enquanto os valores forem de teste
+
+## Arquivos
+| Arquivo | O que faz |
+|---|---|
+| `src/main.cpp` | Liga a tela e chama as outras partes |
+| `src/abertura.cpp` | Animação de abertura |
+| `src/sensores.cpp` | De onde vêm os valores. **Hoje são simulados**; a leitura real entra aqui |
+| `src/painel.cpp` | Desenho do painel, cores e faixas de alerta |
+
+Faixas de alerta (em `painel.cpp`): lambda ideal entre 0,95 e 1,05; óleo OK de 80 a 120 °C;
+água OK de 70 a 100 °C.
+
+## Como trocar a logo
+O repositório traz só logos **provisórias** (`imagens/logo*.png` → `src/padrao/`).
+Logos de marca ficam em `imagens/marca/` e `src/marca/`, que estão no `.gitignore`
+e não vão para o GitHub. Se `src/marca/` existir, o firmware usa ela automaticamente.
+
+1. Coloque a sua imagem (PNG, de preferência com fundo transparente ou preto) em `imagens/marca/`.
+2. Rode, na pasta do projeto:
+   ```
+   py tools/converter_logo.py imagens/marca/sua_logo.png
+   ```
+   Isso cria `src/marca/logo.h`. Para a segunda imagem:
+   ```
+   py tools/converter_logo.py imagens/marca/sua_logo2.png --nome logo2
+   ```
+   Use `--max 200` para mudar o tamanho (padrão 180 px, máx. 240). Use o mesmo `--max` nas duas
+   imagens, para uma cobrir a outra por inteiro quando piscam.
+3. Compile de novo.
+
+Na primeira vez, instale o Pillow: `py -m pip install --user pillow`.
+Uma logo de 180x180 ocupa ~63 KB do firmware.
+
+## Como gravar (PlatformIO no VS Code)
+1. Abra a pasta `LeitorOBD_ESP32` no VS Code (com a extensão PlatformIO instalada).
+2. Ligue a placa no USB.
+3. Clique na seta **→ Upload**, na barra azul de baixo.
+   - Se não conectar, segure o botão **BOOT** da placa quando aparecer "Connecting...".
+4. Opcional: abra o **Serial Monitor** (ícone de tomada) para ver as mensagens.
+
+## Como rodar sem a placa (simulador Wokwi)
+O projeto já vem com `diagram.json` (um ESP32 ligado a uma tela ILI9341 nos mesmos pinos da CYD)
+e `wokwi.toml` (aponta para o firmware compilado).
+
+1. No VS Code, instale a extensão **Wokwi Simulator** (Wokwi.wokwi-vscode).
+2. `F1` → **Wokwi: Request a New License** (gratuita, pede login no site da Wokwi).
+3. Compile com o PlatformIO (ícone ✓ **Build** na barra azul).
+4. Abra o `diagram.json` ou faça `F1` → **Wokwi: Start Simulator**.
+
+Depois de cada mudança no código: compile de novo e o simulador recarrega.
+Limitações: a placa simulada é um ESP32 comum + tela, sem o touch, o LED RGB e o LDR da CYD.
+
+## Como a TFT_eSPI funciona
+- **Configuração** (quais pinos, qual driver): fica em `platformio.ini`, nos `build_flags`.
+  No Arduino IDE isso seria o arquivo `User_Setup.h` dentro da biblioteca.
+- **Código** (`src/main.cpp`):
+  - `TFT_eSPI tft;` cria o objeto da tela
+  - `tft.init()` liga a tela
+  - `tft.setRotation(1)` deixa a tela em paisagem (320x240)
+  - `tft.fillScreen(cor)`, `tft.drawString(texto, x, y, fonte)`, `tft.drawRoundRect(...)` desenham
+  - Coordenadas: (0,0) é o canto superior esquerdo
+
+## Problemas comuns
+| Sintoma | Solução |
+|---|---|
+| Tela branca/preta | Confira `TFT_BL=21`; teste trocar `ILI9341_2_DRIVER` por `ILI9341_DRIVER` |
+| Cores invertidas | Adicione `tft.invertDisplay(true);` depois de `tft.init()` |
+| Não grava | Segure BOOT durante o upload; instale o driver CH340 |
