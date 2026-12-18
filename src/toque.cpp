@@ -2,6 +2,9 @@
 //   - Placa CYD real:  XPT2046 (resistivo), em um SPI separado do da tela
 //   - Simulador Wokwi: FT6206 (capacitivo), por I2C
 // Ao ligar, procuramos o FT6206; se ele nao responder, estamos na placa real.
+//
+// A leitura roda em uma tarefa separada, no outro nucleo do ESP32. Assim um
+// toque rapido nao se perde enquanto o painel esta ocupado desenhando.
 
 #include <SPI.h>
 #include <Wire.h>
@@ -21,6 +24,11 @@ static const int16_t CRU_Y_MIN = 240, CRU_Y_MAX = 3800;
 static const uint8_t FT_SDA = 27, FT_SCL = 22, FT_ENDERECO = 0x38;
 static bool simulador = false;
 
+struct Toque { int16_t x, y; uint32_t quando; };
+static QueueHandle_t fila;                  // guarda so o ultimo toque
+static const uint32_t VALIDADE_MS = 300;    // toque mais velho que isso e ignorado
+static void tarefaToque(void*);
+
 void toqueIniciar() {
   Wire.begin(FT_SDA, FT_SCL);
   Wire.beginTransmission(FT_ENDERECO);
@@ -33,6 +41,9 @@ void toqueIniciar() {
     xpt.setRotation(1);   // mesma rotacao da tela
   }
   Serial.println(simulador ? "Toque: simulador (FT6206)" : "Toque: placa (XPT2046)");
+
+  fila = xQueueCreate(1, sizeof(Toque));
+  xTaskCreatePinnedToCore(tarefaToque, "toque", 4096, nullptr, 1, nullptr, 0);
 }
 
 static bool lerSimulador(int16_t& x, int16_t& y) {
@@ -59,20 +70,34 @@ static bool lerPlaca(int16_t& x, int16_t& y) {
   return true;
 }
 
-bool toqueNovo(int16_t& x, int16_t& y) {
-  static bool encostado = false;
-  static uint32_t ultimoContato = 0;
+// Fica para sempre olhando a tela, a cada 5 ms
+static void tarefaToque(void*) {
+  bool encostado = false;
+  uint32_t ultimoContato = 0;
 
-  if (simulador ? lerSimulador(x, y) : lerPlaca(x, y)) {
-    ultimoContato = millis();
-    if (encostado) return false;   // mesmo toque de antes
-    encostado = true;
-    x = constrain(x, 0, 319);
-    y = constrain(y, 0, 239);
-    Serial.printf("Toque em x=%d y=%d\n", x, y);
-    return true;
+  while (true) {
+    int16_t x, y;
+    if (simulador ? lerSimulador(x, y) : lerPlaca(x, y)) {
+      ultimoContato = millis();
+      if (!encostado) {            // segurar o dedo nao repete o toque
+        encostado = true;
+        const Toque t = { (int16_t)constrain(x, 0, 319), (int16_t)constrain(y, 0, 239), millis() };
+        Serial.printf("Toque em x=%d y=%d\n", t.x, t.y);
+        xQueueOverwrite(fila, &t);
+      }
+    } else if (millis() - ultimoContato > 30) {
+      encostado = false;           // 30 ms sem contato = soltou (evita toque duplo falso)
+    }
+    vTaskDelay(pdMS_TO_TICKS(5));
   }
-  // So considera que soltou depois de 60 ms sem contato (evita toque duplo falso)
-  if (millis() - ultimoContato > 60) encostado = false;
-  return false;
+}
+
+bool toqueNovo(int16_t& x, int16_t& y) {
+  Toque t;
+  if (!xQueueReceive(fila, &t, 0)) return false;
+  // Toque antigo (ex.: dado durante a abertura) nao pode valer na tela seguinte
+  if (millis() - t.quando > VALIDADE_MS) return false;
+  x = t.x;
+  y = t.y;
+  return true;
 }
