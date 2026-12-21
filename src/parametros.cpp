@@ -25,7 +25,7 @@ struct Linha {
 enum { ABA_LAMBDA, ABA_OLEO, ABA_AGUA, ABA_LOGO, NUM_ABAS };
 static const uint8_t MAX_LINHAS = 3;
 
-// rotulo nullptr = linha vazia. A aba LOGO nao tem linhas, so 2 botoes.
+// rotulo nullptr = linha vazia. A aba LOGO nao tem linhas, so os botoes.
 static const Linha LINHAS[NUM_ABAS][MAX_LINHAS] = {
   { { "RICA abaixo de", &config.lambdaRica },
     { "POBRE acima de", &config.lambdaPobre },
@@ -48,9 +48,11 @@ static const Botao BT_ABAS[NUM_ABAS] = {
   { 162, 4, 75, 38, "AGUA" },
   { 241, 4, 75, 38, "LOGO" },
 };
-static const Botao BT_LOGO[2] = {
-  {   8, 90, 148, 70, "LOGO 1" },
-  { 164, 90, 148, 70, "LOGO 2" },
+// Na mesma ordem das logos em abertura.cpp
+static const Botao BT_LOGO[NUM_LOGOS] = {
+  {   4, 90, 100, 70, "OBDSP2" },
+  { 110, 90, 100, 70, "LOGO 1" },
+  { 216, 90, 100, 70, "LOGO 2" },
 };
 static const Botao BT_VOLTAR = { 80, 198, 160, 38, "VOLTAR" };
 
@@ -85,9 +87,9 @@ static void desenharValor(uint8_t aba, uint8_t i, uint16_t cor = TFT_WHITE) {
 }
 
 static void desenharLogos() {
-  for (uint8_t i = 0; i < 2; i++) {
-    if (config.logoInicial == i + 1) BT_LOGO[i].desenhar(COR_OK, TFT_BLACK, 4);
-    else                             BT_LOGO[i].desenhar(COR_CARTAO, COR_ROTULO, 4);
+  for (uint8_t i = 0; i < NUM_LOGOS; i++) {
+    if (config.logoInicial == i) BT_LOGO[i].desenhar(COR_OK, TFT_BLACK);
+    else                         BT_LOGO[i].desenhar(COR_CARTAO, COR_ROTULO);
   }
 }
 
@@ -98,7 +100,7 @@ static void desenharConteudo(uint8_t aba) {
   if (aba == ABA_LOGO) {
     tft.setTextDatum(MC_DATUM);
     tft.setTextColor(COR_ROTULO, COR_FUNDO);
-    tft.drawString("Qual logo inicia a abertura?", 160, 66, 2);
+    tft.drawString("Qual logo aparece ao ligar?", 160, 66, 2);
     desenharLogos();
     return;
   }
@@ -143,9 +145,9 @@ static bool tocouLinhas(uint8_t aba, int16_t x, int16_t y) {
 }
 
 static bool tocouLogos(int16_t x, int16_t y) {
-  for (uint8_t i = 0; i < 2; i++) {
-    if (BT_LOGO[i].contem(x, y) && config.logoInicial != i + 1) {
-      config.logoInicial = i + 1;
+  for (uint8_t i = 0; i < NUM_LOGOS; i++) {
+    if (BT_LOGO[i].contem(x, y) && config.logoInicial != i) {
+      config.logoInicial = i;
       desenharLogos();
       return true;
     }

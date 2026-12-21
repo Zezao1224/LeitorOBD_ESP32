@@ -16,7 +16,7 @@ bool configValida(const Config& c) {
          c.lambdaPobre > 1.00f && c.lambdaPobre <= 1.30f &&
          tempValida(c.oleo, OLEO_MAXIMO) &&
          tempValida(c.agua, AGUA_MAXIMO) &&
-         (c.logoInicial == 1 || c.logoInicial == 2);
+         c.logoInicial < NUM_LOGOS;
 }
 
 void configCarregar() {

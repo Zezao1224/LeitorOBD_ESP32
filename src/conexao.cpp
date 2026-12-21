@@ -1,4 +1,4 @@
-// Tela de conexao (320 x 240), entre a abertura e o painel
+// Tela inicial / de conexao (320 x 240), entre a abertura e o painel
 //
 //   Opcoes:                          Bluetooth:
 //  +---------------------------+    +---------------------------+
@@ -10,20 +10,24 @@
 //  | (>)  SIMULADO             |    | ADAPTADOR   ELM327 / OBD2 |
 //  |      Valores de teste     |    +---------------------------+
 //  +---------------------------+    |          VOLTAR           |
+//  |        PARAMETROS         |    +---------------------------+
+//  +---------------------------+
 //
 // Cada tela e desenhada uma vez so, ao entrar, para nao piscar.
 
 #include <Arduino.h>
 #include "conexao.h"
+#include "parametros.h"
 #include "toque.h"
 #include "ui.h"
 
 static const uint16_t COR_BLUETOOTH = 0x5D1F;   // azul
 
-//                                   x    y    w    h
-static const Botao OPCAO_BLUETOOTH = {  4,  28, 312, 102, "BLUETOOTH OBD2" };
-static const Botao OPCAO_SIMULADO  = {  4, 134, 312, 102, "SIMULADO" };
-static const Botao BOTAO_VOLTAR    = {  4, 192, 312,  44, "VOLTAR" };
+//                                    x    y    w    h
+static const Botao OPCAO_BLUETOOTH  = {  4,  28, 312,  80, "BLUETOOTH OBD2" };
+static const Botao OPCAO_SIMULADO   = {  4, 112, 312,  80, "SIMULADO" };
+static const Botao BOTAO_PARAMETROS = {  4, 196, 312,  40, "PARAMETROS" };
+static const Botao BOTAO_VOLTAR     = {  4, 192, 312,  44, "VOLTAR" };
 
 // ---------------------------------------------------------------------------
 // Pecas pequenas
@@ -46,9 +50,9 @@ static void desenharOpcao(const Botao& b, const char* subtitulo) {
   cartao(b.x, b.y, b.w, b.h);
   tft.setTextDatum(TL_DATUM);
   tft.setTextColor(TFT_WHITE, COR_CARTAO);
-  tft.drawString(b.texto, b.x + 72, b.y + 26, 4);
+  tft.drawString(b.texto, b.x + 72, b.y + 16, 4);
   tft.setTextColor(COR_ROTULO, COR_CARTAO);
-  tft.drawString(subtitulo, b.x + 72, b.y + 58, 2);
+  tft.drawString(subtitulo, b.x + 72, b.y + 48, 2);
 }
 
 // Simbolo do Bluetooth com centro em (x, y)
@@ -68,9 +72,10 @@ static void simboloBluetooth(int16_t x, int16_t y) {
 static void desenharOpcoes() {
   cabecalho("CONEXAO");
   desenharOpcao(OPCAO_BLUETOOTH, "Conectar ao adaptador do carro");
-  simboloBluetooth(39, 79);
+  simboloBluetooth(39, 68);
   desenharOpcao(OPCAO_SIMULADO, "Valores de teste, sem o carro");
-  tft.fillTriangle(30, 167, 30, 203, 54, 185, COR_RICA);   // simbolo de "play"
+  tft.fillTriangle(30, 134, 30, 170, 54, 152, COR_RICA);   // simbolo de "play"
+  BOTAO_PARAMETROS.desenhar();
 }
 
 static void desenharBluetooth() {
@@ -117,6 +122,10 @@ FonteDados escolherConexao() {
       if (OPCAO_BLUETOOTH.contem(x, y)) {
         if (telaBluetooth()) return FonteDados::BLUETOOTH;
         desenharOpcoes();   // tocou em VOLTAR
+      }
+      if (BOTAO_PARAMETROS.contem(x, y)) {
+        mostrarParametros();   // so volta ao tocar em VOLTAR
+        desenharOpcoes();
       }
     }
     delay(10);

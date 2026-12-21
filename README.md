@@ -10,16 +10,16 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
 <!-- Print do layout: salve como docs/layout.png e troque esta linha por: ![Layout do painel](docs/layout.png) -->
 
 ## O que aparece na tela
-- Abertura: a imagem 1 acende suavemente, fica 1 s, pisca com a imagem 2 até ela assumir
-  e a imagem 2 apaga suavemente. Tempos no começo de `src/abertura.cpp`.
-- Conexão: escolha entre **Bluetooth OBD2** (só o layout, ainda em desenvolvimento) e
+- Abertura: uma logo acende suavemente, fica 1 s e apaga suavemente. Vem com a genérica
+  **OBDSP2**; a sua é escolhida na tela de parâmetros. Tempos no começo de `src/abertura.cpp`.
+- Conexão (tela inicial): escolha entre **Bluetooth OBD2** (só o layout, ainda em desenvolvimento) e
   **Simulado** (valores de teste). O botão **CONEXAO** no topo do painel volta para esta tela.
 - Painel:
   - **Lambda** em destaque, com AFR (gasolina, 14,7), estado RICA / IDEAL / POBRE e barra de 0,70 a 1,30
   - **Óleo** e **Água** em °C, com estado FRIO / OK / ATENCAO / ALERTA e barra
   - "SIMULADO" no canto enquanto os valores forem de teste
-- Parâmetros (botão **PARAMETROS** no topo do painel): limites de lambda, óleo e água, e qual
-  logo começa a abertura. Fica salvo na memória da placa ao tocar em **VOLTAR**.
+- Parâmetros (botão **PARAMETROS** na tela inicial, embaixo das opções de conexão): limites de lambda, óleo e água, e qual
+  logo aparece na abertura (OBDSP2, LOGO 1 ou LOGO 2). Fica salvo na memória da placa ao tocar em **VOLTAR**.
 
 ## Arquivos
 | Arquivo | O que faz |
@@ -51,9 +51,8 @@ e não vão para o GitHub. Se `src/marca/` existir, o firmware usa ela automatic
    ```
    py tools/converter_logo.py imagens/marca/sua_logo2.png --nome logo2
    ```
-   Use `--max 200` para mudar o tamanho (padrão 180 px, máx. 240). Use o mesmo `--max` nas duas
-   imagens, para uma cobrir a outra por inteiro quando piscam.
-3. Compile de novo.
+   Use `--max 200` para mudar o tamanho (padrão 180 px, máx. 240).
+3. Compile de novo e escolha a logo em **PARAMETROS → LOGO** (`logo` = LOGO 1, `logo2` = LOGO 2).
 
 Na primeira vez, instale o Pillow: `py -m pip install --user pillow`.
 Uma logo de 180x180 ocupa ~63 KB do firmware.
@@ -75,6 +74,9 @@ e `wokwi.toml` (aponta para o firmware compilado).
 4. Abra o `diagram.json` ou faça `F1` → **Wokwi: Start Simulator**.
 
 Depois de cada mudança no código: compile de novo e o simulador recarrega.
+Para testar se os parâmetros ficaram salvos, use o botão vermelho **REINICIAR** do diagrama:
+parar e iniciar o simulador apaga a memória.
+
 Limitações: a placa simulada é um ESP32 comum + tela, sem o LED RGB e o LDR da CYD.
 O chip de toque do simulador é diferente do da placa; o firmware detecta qual dos dois está presente.
 

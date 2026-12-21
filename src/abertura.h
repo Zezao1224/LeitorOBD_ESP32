@@ -1,4 +1,4 @@
-// Animacao de abertura: imagem 1 acende, pisca ate a imagem 2 assumir, imagem 2 apaga.
+// Animacao de abertura: a logo escolhida acende, fica 1 s e apaga.
 #pragma once
 
 void mostrarAbertura();

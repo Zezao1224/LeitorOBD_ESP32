@@ -1,16 +1,17 @@
 // Animacao de abertura
 //
-// "Imagem 1" e a logo escolhida na tela de parametros; "imagem 2" e a outra.
+// Mostra so uma logo: a escolhida na tela de parametros. Enquanto ninguem
+// escolher, aparece a generica (OBDSP2).
 //
-//   1. Imagem 1 aparece suavemente (fade-in)
+//   1. A logo aparece suavemente (fade-in)
 //   2. Fica 1 s em 100%
-//   3. Comeca a piscar com a imagem 2, que vai ganhando espaco ate assumir
-//   4. Imagem 2 some suavemente (fade-out)
+//   3. Some suavemente (fade-out)
 
 #include <Arduino.h>
 #include "abertura.h"
 #include "config.h"
 #include "tela.h"
+#include "padrao/obdsp2.h"   // logo generica
 // Logos geradas por tools/converter_logo.py.
 // Se existirem as suas (src/marca/, fora do git), usa elas;
 // senao, usa as provisorias publicas (src/padrao/).
@@ -32,15 +33,17 @@ struct Imagem {
   uint16_t h;
 };
 
-static const Imagem LOGO_1 = { logo,  LOGO_W,  LOGO_H  };
-static const Imagem LOGO_2 = { logo2, LOGO2_W, LOGO2_H };
+// Na mesma ordem dos botoes da aba LOGO (parametros.cpp)
+static const Imagem LOGOS[NUM_LOGOS] = {
+  { obdsp2, OBDSP2_W, OBDSP2_H },   // 0 = generica
+  { logo,   LOGO_W,   LOGO_H   },   // 1
+  { logo2,  LOGO2_W,  LOGO2_H  },   // 2
+};
 
 // Tempos da abertura (em milissegundos) - ajuste a vontade
-static const uint32_t FADE_IN_MS  = 1200;   // imagem 1 acendendo
-static const uint32_t LOGO_MS     = 1000;   // imagem 1 parada em 100%
-static const uint32_t PISCAR_MS   = 2000;   // piscando entre as duas (2 a 3 s)
-static const uint32_t LOGO2_MS    = 400;    // imagem 2 parada antes de apagar
-static const uint32_t FADE_OUT_MS = 1000;   // imagem 2 apagando
+static const uint32_t FADE_IN_MS  = 1200;   // logo acendendo
+static const uint32_t LOGO_MS     = 1000;   // logo parada em 100%
+static const uint32_t FADE_OUT_MS = 1000;   // logo apagando
 
 // ---------------------------------------------------------------------------
 // Desenha uma imagem no centro da tela com um "brilho" de 0 a 256.
@@ -50,7 +53,7 @@ static const uint32_t FADE_OUT_MS = 1000;   // imagem 2 apagando
 // redesenhamos a imagem inteira com cada cor multiplicada pelo brilho.
 // Cada pixel e RGB565: 5 bits de vermelho, 6 de verde, 5 de azul.
 // ---------------------------------------------------------------------------
-static void desenharImagem(const Imagem& img, uint16_t brilho = 256) {
+static void desenharImagem(const Imagem& img, uint16_t brilho) {
   static uint16_t linha[240];   // uma linha da imagem por vez (economiza RAM)
 
   const int16_t x0 = (tft.width()  - img.w) / 2;
@@ -91,55 +94,12 @@ static void fade(const Imagem& img, uint32_t duracaoMs, bool acendendo) {
   }
 }
 
-// Mostra uma imagem e espera "ms" (o proprio desenho ja leva ~15 ms)
-static void mostrarPor(const Imagem& img, uint32_t ms) {
-  uint32_t inicio = millis();
-  desenharImagem(img);
-  while (millis() - inicio < ms) { /* espera */ }
-}
-
-// ---------------------------------------------------------------------------
-// Pisca entre "de" e "para" ate "para" assumir de vez.
-//
-// A animacao e feita de "ciclos" curtos e irregulares (60 a 160 ms).
-// Em cada ciclo, uma parte do tempo mostra "para" e o resto mostra "de".
-// Essa parte cresce com o tempo:
-//   inicio -> quase so "de", com flashes rapidos de "para"
-//   meio   -> metade/metade, pisca bastante
-//   fim    -> quase so "para", com flashes rapidos de "de"
-// ---------------------------------------------------------------------------
-static void piscarAte(const Imagem& de, const Imagem& para, uint32_t duracaoMs) {
-  const uint32_t MINIMO_MS = 20;   // menos que isso o olho nem percebe
-  uint32_t inicio = millis();
-
-  while (millis() - inicio < duracaoMs) {
-    float t = (millis() - inicio) / (float)duracaoMs;   // 0.0 -> 1.0
-    float p = t * t * (3 - 2 * t);                      // curva "S": comeca e termina devagar
-
-    uint32_t ciclo  = random(60, 161);                  // irregular = cara de "falha"
-    uint32_t tPara  = ciclo * p;
-    uint32_t tDe    = ciclo - tPara;
-
-    if (tPara >= MINIMO_MS) mostrarPor(para, tPara);
-    if (tDe   >= MINIMO_MS) mostrarPor(de,   tDe);
-  }
-  desenharImagem(para);   // termina sempre na imagem nova
-}
-
 void mostrarAbertura() {
-  // A logo escolhida comeca; a outra assume no final
-  const bool trocar = (config.logoInicial == 2);
-  const Imagem& img1 = trocar ? LOGO_2 : LOGO_1;
-  const Imagem& img2 = trocar ? LOGO_1 : LOGO_2;
+  const Imagem& img = LOGOS[config.logoInicial];
 
-  randomSeed(esp_random());   // piscadas diferentes a cada vez que liga
   tft.fillScreen(TFT_BLACK);
-
-  fade(img1, FADE_IN_MS, true);        // 1. imagem 1 acende
-  delay(LOGO_MS);                      // 2. fica 100%
-  piscarAte(img1, img2, PISCAR_MS);    // 3. pisca ate a imagem 2 assumir
-  delay(LOGO2_MS);                     // 4. imagem 2 parada um instante
-  fade(img2, FADE_OUT_MS, false);      // 5. imagem 2 apaga
-
+  fade(img, FADE_IN_MS, true);
+  delay(LOGO_MS);
+  fade(img, FADE_OUT_MS, false);
   tft.fillScreen(TFT_BLACK);
 }
