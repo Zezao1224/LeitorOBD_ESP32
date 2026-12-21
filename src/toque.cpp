@@ -49,6 +49,8 @@ void toqueIniciar() {
   xTaskCreatePinnedToCore(tarefaToque, "toque", 4096, nullptr, 1, nullptr, 0);
 }
 
+bool noSimulador() { return simulador; }
+
 static bool lerSimulador(int16_t& x, int16_t& y) {
   Wire.beginTransmission(FT_ENDERECO);
   Wire.write(0x02);   // registrador: quantidade de toques, seguido de X e Y
