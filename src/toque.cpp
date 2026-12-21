@@ -22,6 +22,7 @@ static const int16_t CRU_Y_MIN = 240, CRU_Y_MAX = 3800;
 
 // Simulador
 static const uint8_t FT_SDA = 27, FT_SCL = 22, FT_ENDERECO = 0x38;
+static const uint8_t PINO_REINICIAR = 4;   // botao vermelho do diagram.json
 static bool simulador = false;
 
 struct Toque { int16_t x, y; uint32_t quando; };
@@ -41,6 +42,8 @@ void toqueIniciar() {
     xpt.setRotation(1);   // mesma rotacao da tela
   }
   Serial.println(simulador ? "Toque: simulador (FT6206)" : "Toque: placa (XPT2046)");
+
+  if (simulador) pinMode(PINO_REINICIAR, INPUT_PULLUP);
 
   fila = xQueueCreate(1, sizeof(Toque));
   xTaskCreatePinnedToCore(tarefaToque, "toque", 4096, nullptr, 1, nullptr, 0);
@@ -76,6 +79,13 @@ static void tarefaToque(void*) {
   uint32_t ultimoContato = 0;
 
   while (true) {
+    // So no simulador: o EN dele nao funciona, entao o botao REINICIAR faz esse papel
+    if (simulador && digitalRead(PINO_REINICIAR) == LOW) {
+      Serial.println("Reiniciando...");
+      Serial.flush();
+      ESP.restart();
+    }
+
     int16_t x, y;
     if (simulador ? lerSimulador(x, y) : lerPlaca(x, y)) {
       ultimoContato = millis();

@@ -2,17 +2,17 @@
 //
 // Ao ligar:
 //   1. Animacao de abertura (abertura.cpp)
-//   2. Tela de conexao: Bluetooth OBD2 ou simulado (conexao.cpp)
+//   2. Tela inicial: Bluetooth OBD2 ou simulado (conexao.cpp)
+//      O botao PARAMETROS dela abre os ajustes (parametros.cpp)
 //   3. Painel com lambda, temperatura do oleo e da agua (painel.cpp)
-//      O botao PARAMETROS do painel abre os ajustes (parametros.cpp)
 //      O botao CONEXAO volta para a tela do passo 2
 //
 // Organizacao dos arquivos:
 //   main.cpp      -> liga a tela e chama as outras partes
-//   abertura.cpp  -> fade e piscar das imagens de abertura
+//   abertura.cpp  -> fade da logo de abertura
 //   sensores.cpp  -> de onde vem os valores (hoje: SIMULADOS)
 //   painel.cpp    -> como os valores aparecem na tela
-//   conexao.cpp   -> escolha de onde vem os dados
+//   conexao.cpp   -> tela inicial: de onde vem os dados e botao PARAMETROS
 //   parametros.cpp-> tela de ajustes
 //   config.cpp    -> guarda os ajustes na memoria da placa
 //   toque.cpp     -> le o toque na tela
@@ -30,7 +30,6 @@
 #include "toque.h"
 #include "config.h"
 #include "conexao.h"
-#include "parametros.h"
 
 TFT_eSPI tft = TFT_eSPI();   // a tela (usada pelos outros arquivos via tela.h)
 
@@ -58,14 +57,9 @@ void setup() {
 
 void loop() {
   int16_t x, y;
-  if (toqueNovo(x, y)) {
-    if (painelTocouConexao(x, y)) {
-      escolherConexao();
-      painelIniciar();         // redesenha o painel
-    } else if (painelTocouParametros(x, y)) {
-      mostrarParametros();
-      painelIniciar();         // redesenha o painel, ja com os novos limites
-    }
+  if (toqueNovo(x, y) && painelTocouConexao(x, y)) {
+    escolherConexao();         // de la tambem se abre a tela de parametros
+    painelIniciar();           // redesenha o painel, ja com os limites atuais
   }
 
   static uint32_t ultimo = 0;

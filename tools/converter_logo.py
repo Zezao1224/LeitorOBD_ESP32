@@ -13,8 +13,7 @@ Pastas:
 
 - A imagem e redimensionada para caber em MAX x MAX pixels (padrao 180),
   mantendo a proporcao, e centralizada num quadrado preto de MAX x MAX.
-  Assim todas as imagens tem o mesmo tamanho e uma cobre a outra por
-  inteiro quando a animacao alterna entre elas.
+  Assim todas as logos ficam do mesmo tamanho na abertura.
 - Partes transparentes viram preto (o fundo da tela).
 - Gera <pasta>/<nome>.h com o array em RGB565 (16 bits por pixel, formato da tela).
 

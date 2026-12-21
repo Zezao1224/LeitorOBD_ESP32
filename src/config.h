@@ -12,12 +12,15 @@ struct LimitesTemp {
 static const float OLEO_MAXIMO = 150.0f;
 static const float AGUA_MAXIMO = 130.0f;
 
+// Logos da abertura: 0 = generica (OBDSP2), 1 e 2 = logos da pessoa
+static const uint8_t NUM_LOGOS = 3;
+
 struct Config {
   float lambdaRica  = 0.95f;   // abaixo = RICA
   float lambdaPobre = 1.05f;   // acima = POBRE; entre os dois = IDEAL
   LimitesTemp oleo = { 80.0f, 120.0f, 135.0f };
   LimitesTemp agua = { 70.0f, 100.0f, 108.0f };
-  uint8_t logoInicial = 1;     // 1 ou 2: qual logo comeca a abertura
+  uint8_t logoInicial = 0;     // qual logo aparece na abertura
 };
 
 extern Config config;
