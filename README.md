@@ -12,7 +12,8 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
 ## O que aparece na tela
 - Abertura: uma logo acende suavemente, fica 1 s e apaga suavemente. Vem com a genérica
   **OBDSP2**; a sua é escolhida na tela de parâmetros. Tempos no começo de `src/abertura.cpp`.
-- Conexão (tela inicial): escolha entre **Bluetooth OBD2** (só o layout, ainda em desenvolvimento) e
+- Conexão (tela inicial): escolha entre **Bluetooth OBD2** (procura aparelhos por perto e pareia com o que você tocar;
+  a leitura dos dados do carro ainda não existe) e
   **Simulado** (valores de teste). O botão **CONEXAO** no topo do painel volta para esta tela.
 - Painel:
   - **Lambda** em destaque, com AFR (gasolina, 14,7), estado RICA / IDEAL / POBRE e barra de 0,70 a 1,30
@@ -29,6 +30,7 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
 | `src/sensores.cpp` | De onde vêm os valores. **Hoje são simulados**; a leitura real entra aqui |
 | `src/painel.cpp` | Desenho do painel |
 | `src/conexao.cpp` | Tela de conexão: Bluetooth OBD2 ou simulado |
+| `src/bluetooth.cpp` | Busca e pareamento Bluetooth |
 | `src/parametros.cpp` | Tela de parâmetros |
 | `src/config.h` / `config.cpp` | Valores padrão dos parâmetros e gravação na memória |
 | `src/toque.cpp` | Leitura do toque (placa real e simulador) |
@@ -77,7 +79,7 @@ Depois de cada mudança no código: compile de novo e o simulador recarrega.
 Para testar se os parâmetros ficaram salvos, use o botão vermelho **REINICIAR** do diagrama:
 parar e iniciar o simulador apaga a memória.
 
-Limitações: a placa simulada é um ESP32 comum + tela, sem o LED RGB e o LDR da CYD.
+Limitações: o Wokwi não simula Bluetooth, então a lista de aparelhos lá é de mentira. A placa simulada é um ESP32 comum + tela, sem o LED RGB e o LDR da CYD.
 O chip de toque do simulador é diferente do da placa; o firmware detecta qual dos dois está presente.
 
 ## Como a TFT_eSPI funciona

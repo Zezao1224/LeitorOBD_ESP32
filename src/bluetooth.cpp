@@ -1,0 +1,189 @@
+// Os adaptadores OBD2 comuns (ELM327) usam o Bluetooth "classico", modo serial.
+// Aparelhos so com Bluetooth Low Energy (BLE) nao aparecem nesta busca.
+//
+// A biblioteca BluetoothSerial cuida da conexao. A busca e o pareamento
+// chegam por avisos ("eventos") do ESP32, tratados em aoAvisar().
+
+#include <BluetoothSerial.h>
+#include <esp_gap_bt_api.h>
+#include "bluetooth.h"
+#include "toque.h"
+
+static const uint8_t DURACAO_BUSCA = 10;               // x 1,28 s
+static const char* const SENHAS[] = { "1234", "0000" };   // as mais usadas nos ELM327
+
+static BluetoothSerial bt;
+static AparelhoBt lista[MAX_APARELHOS];
+static volatile uint8_t quantidade = 0;
+static volatile bool buscando = false;
+static volatile bool senhaRecusada = false;
+static const char* senha = SENHAS[0];
+static portMUX_TYPE trava = portMUX_INITIALIZER_UNLOCKED;   // a lista e usada por duas tarefas
+
+// ---------------------------------------------------------------------------
+// Simulador: aparelhos de mentira, um a cada 0,7 s
+// ---------------------------------------------------------------------------
+static const AparelhoBt FALSOS[] = {
+  { "OBDII",         { 0x00, 0x1D, 0xA5, 0x00, 0x00, 0x01 }, -48 },
+  { "Celular",       { 0x00, 0x1D, 0xA5, 0x00, 0x00, 0x02 }, -60 },
+  { "Fone",          { 0x00, 0x1D, 0xA5, 0x00, 0x00, 0x03 }, -71 },
+  { "",              { 0x00, 0x1D, 0xA5, 0x00, 0x00, 0x04 }, -83 },
+  { "Radio do carro",{ 0x00, 0x1D, 0xA5, 0x00, 0x00, 0x05 }, -66 },
+};
+static const uint8_t NUM_FALSOS = sizeof(FALSOS) / sizeof(FALSOS[0]);
+static uint32_t inicioFalso = 0;
+
+static uint8_t falsosAchados() {
+  return min<uint32_t>((millis() - inicioFalso) / 700, NUM_FALSOS);
+}
+
+// ---------------------------------------------------------------------------
+// Placa real
+// ---------------------------------------------------------------------------
+
+// Guarda o nome trocando acentos e simbolos por "?" (as fontes da tela so tem ASCII)
+static void copiarNome(char* destino, const uint8_t* origem, uint8_t tamanho) {
+  uint8_t n = min<uint8_t>(tamanho, sizeof(AparelhoBt::nome) - 1);
+  uint8_t i = 0;
+  for (; i < n && origem[i]; i++) {
+    destino[i] = (origem[i] >= 32 && origem[i] < 127) ? origem[i] : '?';
+  }
+  destino[i] = '\0';
+}
+
+// O mesmo aparelho avisa varias vezes; o nome pode vir so em um dos avisos
+static void anotarAparelho(esp_bt_gap_cb_param_t* p) {
+  AparelhoBt a = {};
+  a.sinal = -100;
+  memcpy(a.endereco, p->disc_res.bda, 6);
+
+  for (int i = 0; i < p->disc_res.num_prop; i++) {
+    const esp_bt_gap_dev_prop_t& prop = p->disc_res.prop[i];
+    if (prop.type == ESP_BT_GAP_DEV_PROP_RSSI) {
+      a.sinal = *(int8_t*)prop.val;
+    } else if (prop.type == ESP_BT_GAP_DEV_PROP_BDNAME) {
+      copiarNome(a.nome, (uint8_t*)prop.val, prop.len);
+    } else if (prop.type == ESP_BT_GAP_DEV_PROP_EIR && !a.nome[0]) {
+      uint8_t n = 0;
+      uint8_t* nome = esp_bt_gap_resolve_eir_data((uint8_t*)prop.val, ESP_BT_EIR_TYPE_CMPL_LOCAL_NAME, &n);
+      if (!nome) nome = esp_bt_gap_resolve_eir_data((uint8_t*)prop.val, ESP_BT_EIR_TYPE_SHORT_LOCAL_NAME, &n);
+      if (nome) copiarNome(a.nome, nome, n);
+    }
+  }
+
+  portENTER_CRITICAL(&trava);
+  uint8_t i = 0;
+  while (i < quantidade && memcmp(lista[i].endereco, a.endereco, 6) != 0) i++;
+  if (i < quantidade) {
+    if (a.nome[0]) memcpy(lista[i].nome, a.nome, sizeof(a.nome));
+  } else if (i < MAX_APARELHOS) {
+    lista[i] = a;
+    quantidade = i + 1;
+  }
+  portEXIT_CRITICAL(&trava);
+}
+
+static void aoAvisar(esp_bt_gap_cb_event_t evento, esp_bt_gap_cb_param_t* p) {
+  switch (evento) {
+    case ESP_BT_GAP_DISC_RES_EVT:            // achou um aparelho
+      anotarAparelho(p);
+      break;
+    case ESP_BT_GAP_DISC_STATE_CHANGED_EVT:  // a busca comecou ou terminou
+      buscando = (p->disc_st_chg.state == ESP_BT_GAP_DISCOVERY_STARTED);
+      break;
+    case ESP_BT_GAP_PIN_REQ_EVT: {           // adaptador antigo: pede senha
+      esp_bt_pin_code_t codigo = {};
+      memcpy(codigo, senha, 4);
+      esp_bt_gap_pin_reply(p->pin_req.bda, true, 4, codigo);
+      break;
+    }
+    case ESP_BT_GAP_CFM_REQ_EVT:             // aparelho novo: so pede confirmacao
+      esp_bt_gap_ssp_confirm_reply(p->cfm_req.bda, true);
+      break;
+    case ESP_BT_GAP_AUTH_CMPL_EVT:
+      senhaRecusada = (p->auth_cmpl.stat != ESP_BT_STATUS_SUCCESS);
+      break;
+    default:
+      break;
+  }
+}
+
+static bool ligar() {
+  if (btStarted()) return true;
+  if (!bt.begin("Leitor OBD", true)) return false;   // true = nos procuramos o outro
+
+  esp_bt_gap_register_callback(aoAvisar);
+  // Sem teclado: os aparelhos novos pareiam sem pedir numero
+  esp_bt_io_cap_t semTeclado = ESP_BT_IO_CAP_NONE;
+  esp_bt_gap_set_security_param(ESP_BT_SP_IOCAP_MODE, &semTeclado, sizeof(uint8_t));
+  // So nos procuramos: ninguem precisa enxergar nem chamar a placa
+  esp_bt_gap_set_scan_mode(ESP_BT_NON_CONNECTABLE, ESP_BT_NON_DISCOVERABLE);
+  return true;
+}
+
+static void pararBusca() {
+  if (!buscando) return;
+  esp_bt_gap_cancel_discovery();
+  const uint32_t inicio = millis();
+  while (buscando && millis() - inicio < 2000) delay(10);
+}
+
+// ---------------------------------------------------------------------------
+// O que a tela usa
+// ---------------------------------------------------------------------------
+bool btIniciarBusca() {
+  if (noSimulador()) {
+    inicioFalso = millis();
+    return true;
+  }
+  if (!ligar()) {
+    Serial.println("ERRO: nao consegui ligar o Bluetooth");
+    return false;
+  }
+  pararBusca();
+  bt.disconnect();
+  quantidade = 0;
+  buscando = (esp_bt_gap_start_discovery(ESP_BT_INQ_MODE_GENERAL_INQUIRY, DURACAO_BUSCA, 0) == ESP_OK);
+  return buscando;
+}
+
+bool btBuscando() {
+  return noSimulador() ? falsosAchados() < NUM_FALSOS : buscando;
+}
+
+uint8_t btQuantidade() {
+  return noSimulador() ? falsosAchados() : quantidade;
+}
+
+AparelhoBt btAparelho(uint8_t i) {
+  if (noSimulador()) return FALSOS[i];
+  portENTER_CRITICAL(&trava);
+  const AparelhoBt a = lista[i];
+  portEXIT_CRITICAL(&trava);
+  return a;
+}
+
+bool btParear(uint8_t i) {
+  AparelhoBt a = btAparelho(i);
+  if (noSimulador()) {
+    delay(2000);
+    return i == 0;   // so o "OBDII" aceita, para dar para ver as duas respostas
+  }
+
+  pararBusca();   // o ESP32 nao conecta enquanto procura
+  for (const char* tentativa : SENHAS) {
+    senha = tentativa;
+    senhaRecusada = false;
+    if (bt.connect(a.endereco)) return true;
+    if (!senhaRecusada) return false;   // falhou por outro motivo: outra senha nao ajuda
+  }
+  return false;
+}
+
+void btDesligar() {
+  if (noSimulador() || !btStarted()) return;
+  pararBusca();
+  bt.end();
+  buscando = false;
+  quantidade = 0;
+}
