@@ -9,3 +9,6 @@ __pycache__/
 # Logos de marca (Peugeot, DS...): ficam so no PC, nao vao para o GitHub
 imagens/marca/
 src/marca/
+
+# Gravacoes do carro (velocidade e horario das viagens)
+gravacoes/

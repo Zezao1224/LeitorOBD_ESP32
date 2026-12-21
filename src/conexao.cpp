@@ -13,6 +13,8 @@
 //  |        PARAMETROS         |    +---------------------------+
 //  +---------------------------+
 //
+// Ao tocar em um aparelho novo, um teclado numerico pede a senha dele.
+//
 // So se redesenha o que mudou, para nao piscar.
 
 #include <Arduino.h>
@@ -35,6 +37,11 @@ static const Botao BT_SAIR   = {   4, 192, 100, 44, "VOLTAR" };
 static const Botao BT_BUSCAR = { 110, 192, 100, 44, "BUSCAR" };
 static const Botao BT_MAIS   = { 216, 192, 100, 44, "MAIS" };
 static const uint8_t POR_PAGINA = 4;
+
+// Teclado da senha: 3 colunas x 4 linhas, na direita da tela
+static const char* const TECLAS[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "<", "0", "OK" };
+static const uint8_t NUM_TECLAS = 12, TECLA_APAGAR = 9, TECLA_OK = 11;
+static const Botao SENHA_VOLTAR = { 4, 184, 116, 48, "VOLTAR" };
 
 // ---------------------------------------------------------------------------
 // Pecas pequenas
@@ -147,27 +154,86 @@ static void mensagem(const char* nome, const char* estado, uint16_t cor, const c
   tft.drawString(dica, 160, 142, 2);
 }
 
-// Pareia com o aparelho tocado, mostra o resultado e espera o VOLTAR
-static void telaParear(uint8_t i) {
-  char nome[25];
+static Botao tecla(uint8_t i) {
+  return { (int16_t)(128 + (i % 3) * 64), (int16_t)(28 + (i / 3) * 52), 60, 48, TECLAS[i] };
+}
+
+static void desenharSenha(const char* senha) {
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(TFT_WHITE, COR_FUNDO);
+  tft.setTextPadding(118);
+  tft.drawString(senha[0] ? senha : "----", 62, 64, 4);
+  tft.setTextPadding(0);
+}
+
+// Teclado numerico. Devolve false se a pessoa desistiu (VOLTAR).
+static bool telaSenha(const char* nome, bool recusada, char (&senha)[MAX_SENHA + 1]) {
+  char titulo[40];
+  snprintf(titulo, sizeof(titulo), "SENHA DE %s", nome);
+  cabecalho(titulo);
+  for (uint8_t i = 0; i < NUM_TECLAS; i++) tecla(i).desenhar(COR_CARTAO, i == TECLA_OK ? COR_OK : TFT_WHITE, 4);
+  SENHA_VOLTAR.desenhar();
+
+  tft.setTextDatum(MC_DATUM);
+  if (recusada) {
+    tft.setTextColor(COR_ALERTA, COR_FUNDO);
+    tft.drawString("Senha recusada", 62, 100, 2);
+  }
+  tft.setTextColor(COR_ROTULO, COR_FUNDO);
+  tft.drawString("Mais comuns:", 62, 130, 2);
+  tft.drawString("1234 ou 0000", 62, 150, 2);
+
+  uint8_t n = 0;
+  senha[0] = '\0';
+  desenharSenha(senha);
+
+  while (true) {
+    delay(10);
+    int16_t x, y;
+    if (!toqueNovo(x, y)) continue;
+    if (SENHA_VOLTAR.contem(x, y)) return false;
+    for (uint8_t i = 0; i < NUM_TECLAS; i++) {
+      if (!tecla(i).contem(x, y)) continue;
+      if (i == TECLA_OK) {
+        if (n > 0) return true;
+      } else if (i == TECLA_APAGAR) {
+        if (n > 0) n--;
+      } else if (n < MAX_SENHA) {
+        senha[n++] = TECLAS[i][0];
+      }
+      senha[n] = '\0';
+      desenharSenha(senha);
+    }
+  }
+}
+
+// Conecta ao aparelho tocado, pedindo a senha se a placa ainda nao a conhece.
+// Devolve true se conectou.
+static bool telaParear(uint8_t i) {
+  char nome[25], senha[MAX_SENHA + 1] = "";
   nomeOuEndereco(btAparelho(i), nome, sizeof(nome));
 
-  mensagem(nome, "Conectando...", COR_RICA, "Pode levar alguns segundos");
-  if (btParear(i)) {
-    // FUTURO: ler lambda e temperaturas pelo adaptador e abrir o painel com elas
-    // (fazer escolherConexao devolver FonteDados::BLUETOOTH).
-    mensagem(nome, "Conectado", COR_OK, "A leitura do carro ainda nao foi feita");
-  } else {
-    mensagem(nome, "Nao conectou", COR_ALERTA, "Confira se e o adaptador OBD2 e tente de novo");
+  bool pedirSenha = !btJaPareado(i), recusada = false;
+  while (true) {
+    if (pedirSenha && !telaSenha(nome, recusada, senha)) return false;
+
+    mensagem(nome, "Conectando...", COR_RICA, "Pode levar alguns segundos");
+    const ResultadoBt resultado = btParear(i, senha);
+    if (resultado == ResultadoBt::CONECTADO) return true;
+    if (resultado == ResultadoBt::FALHOU) break;
+    recusada = pedirSenha;     // senha guardada que deixou de valer: so pede de novo
+    pedirSenha = true;
   }
 
+  mensagem(nome, "Nao conectou", COR_ALERTA, "Confira se e o adaptador OBD2 e tente de novo");
   BOTAO_VOLTAR.desenhar();
   int16_t x, y;
   while (!(toqueNovo(x, y) && BOTAO_VOLTAR.contem(x, y))) delay(10);
+  return false;
 }
 
-// Procura aparelhos e mostra a lista. So sai ao tocar em VOLTAR.
-static void telaBluetooth() {
+// Procura aparelhos e mostra a lista. Devolve true ao conectar, false no VOLTAR.
+static bool telaBluetooth() {
   while (true) {                     // cada volta e uma busca nova
     cabecalho("BLUETOOTH OBD2");
     BT_SAIR.desenhar();
@@ -180,7 +246,7 @@ static void telaBluetooth() {
       int16_t x, y;
       while (!(toqueNovo(x, y) && BOTAO_VOLTAR.contem(x, y))) delay(10);
       btDesligar();
-      return;
+      return false;
     }
 
     uint8_t pagina = 0;
@@ -208,7 +274,7 @@ static void telaBluetooth() {
 
       if (BT_SAIR.contem(x, y)) {
         btDesligar();                // libera a memoria para o painel
-        return;
+        return false;
       }
       if (BT_BUSCAR.contem(x, y)) buscarDeNovo = true;
       if (BT_MAIS.contem(x, y)) {    // depois da ultima pagina volta para a primeira
@@ -218,8 +284,9 @@ static void telaBluetooth() {
       for (uint8_t linha = 0; linha < POR_PAGINA; linha++) {
         const uint8_t i = pagina * POR_PAGINA + linha;
         if (i < btQuantidade() && linhaAparelho(linha).contem(x, y)) {
-          telaParear(i);
+          if (telaParear(i)) return true;
           buscarDeNovo = true;
+          break;
         }
       }
     }
@@ -227,13 +294,14 @@ static void telaBluetooth() {
 }
 
 FonteDados escolherConexao() {
+  btDesligar();              // larga a conexao anterior, se havia
   desenharOpcoes();
   while (true) {
     int16_t x, y;
     if (toqueNovo(x, y)) {
       if (OPCAO_SIMULADO.contem(x, y)) return FonteDados::SIMULADO;
       if (OPCAO_BLUETOOTH.contem(x, y)) {
-        telaBluetooth();
+        if (telaBluetooth()) return FonteDados::BLUETOOTH;
         desenharOpcoes();   // tocou em VOLTAR
       }
       if (BOTAO_PARAMETROS.contem(x, y)) {

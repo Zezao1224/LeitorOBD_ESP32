@@ -1,4 +1,5 @@
 // Bluetooth: procura aparelhos por perto e pareia com o escolhido.
+// A senha e pedida na tela (conexao.cpp) na primeira vez; depois a placa lembra.
 // O simulador (Wokwi) nao tem Bluetooth; la a lista e de mentira.
 #pragma once
 #include <Arduino.h>
@@ -10,10 +11,20 @@ struct AparelhoBt {
 };
 
 static const uint8_t MAX_APARELHOS = 12;
+static const uint8_t MAX_SENHA = 8;      // digitos
+
+enum class ResultadoBt { CONECTADO, SENHA_RECUSADA, FALHOU };
 
 bool btIniciarBusca();               // liga o Bluetooth e comeca a procurar (~13 s)
 bool btBuscando();
 uint8_t btQuantidade();              // aparelhos achados ate agora
 AparelhoBt btAparelho(uint8_t i);    // copia do aparelho i
-bool btParear(uint8_t i);            // pareia e conecta; trava ate terminar
+bool btJaPareado(uint8_t i);         // a placa ja sabe a senha deste aparelho?
+ResultadoBt btParear(uint8_t i, const char* senha);   // pareia e conecta; trava ate terminar
+
+// Depois de conectado: conversa com o adaptador (usado por obd.cpp)
+bool btConectado();
+void btEscrever(const char* texto);
+int  btLer();                        // proximo caractere, ou -1 se nao chegou nada
+
 void btDesligar();                   // desconecta e devolve a memoria
