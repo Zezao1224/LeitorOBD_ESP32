@@ -12,25 +12,38 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
 ## O que aparece na tela
 - Abertura: uma logo acende suavemente, fica 1 s e apaga suavemente. Vem com a genérica
   **OBDSP2**; a sua é escolhida na tela de parâmetros. Tempos no começo de `src/abertura.cpp`.
-- Conexão (tela inicial): escolha entre **Bluetooth OBD2** (procura aparelhos por perto e pareia com o que você tocar;
-  a leitura dos dados do carro ainda não existe) e
+- Conexão (tela inicial): escolha entre **Bluetooth OBD2** (procura aparelhos por perto, pede a senha
+  do adaptador que você tocar e abre o painel com os dados do carro) e
   **Simulado** (valores de teste). O botão **CONEXAO** no topo do painel volta para esta tela.
 - Painel:
   - **Lambda** em destaque, com AFR (gasolina, 14,7), estado RICA / IDEAL / POBRE e barra de 0,70 a 1,30
   - **Óleo** e **Água** em °C, com estado FRIO / OK / ATENCAO / ALERTA e barra
-  - "SIMULADO" no canto enquanto os valores forem de teste
+  - No canto: "SIMULADO" (valores de teste), "AO VIVO" (lendo o carro), "SEM CARRO" (o adaptador responde,
+    mas o carro não: ligue a chave) ou "SEM BLUETOOTH" (a conexão caiu: toque em **CONEXAO** e escolha de novo)
 - Parâmetros (botão **PARAMETROS** na tela inicial, embaixo das opções de conexão): limites de lambda, óleo e água, e qual
   logo aparece na abertura (OBDSP2, LOGO 1 ou LOGO 2). Fica salvo na memória da placa ao tocar em **VOLTAR**.
+
+## Honda Fit (dados ao vivo)
+| Dado | No painel |
+|---|---|
+| Água | Ao vivo |
+| Ar da admissão | Ao vivo, no cartão **AR** (no lugar do óleo) |
+| Óleo | O carro não informa pelo OBD2; o cartão OLEO volta sozinho em carros que informam |
+| Lambda | "--": o carro só tem sondas comuns, que não dão o valor exato |
+
+A senha do adaptador é pedida na primeira conexão (as mais comuns são 1234 e 0000) e depois a placa lembra.
+Só é possível um aparelho por vez: desconecte o celular ou o computador do adaptador antes de usar a placa.
 
 ## Arquivos
 | Arquivo | O que faz |
 |---|---|
 | `src/main.cpp` | Liga a tela e chama as outras partes |
 | `src/abertura.cpp` | Animação de abertura |
-| `src/sensores.cpp` | De onde vêm os valores. **Hoje são simulados**; a leitura real entra aqui |
+| `src/sensores.cpp` | De onde vêm os valores: simulados ou do carro |
+| `src/obd.cpp` | Perguntas ao carro pelo adaptador ELM327 |
 | `src/painel.cpp` | Desenho do painel |
 | `src/conexao.cpp` | Tela de conexão: Bluetooth OBD2 ou simulado |
-| `src/bluetooth.cpp` | Busca e pareamento Bluetooth |
+| `src/bluetooth.cpp` | Busca, senha e conexão Bluetooth |
 | `src/parametros.cpp` | Tela de parâmetros |
 | `src/config.h` / `config.cpp` | Valores padrão dos parâmetros e gravação na memória |
 | `src/toque.cpp` | Leitura do toque (placa real e simulador) |
@@ -79,7 +92,8 @@ Depois de cada mudança no código: compile de novo e o simulador recarrega.
 Para testar se os parâmetros ficaram salvos, use o botão vermelho **REINICIAR** do diagrama:
 parar e iniciar o simulador apaga a memória.
 
-Limitações: o Wokwi não simula Bluetooth, então a lista de aparelhos lá é de mentira. A placa simulada é um ESP32 comum + tela, sem o LED RGB e o LDR da CYD.
+Limitações: o Wokwi não simula Bluetooth, então a lista de aparelhos lá é de mentira
+(só o `OBDII` conecta, com a senha 1234, e a água "esquenta" sozinha). Por isso o canto do painel mostra "DADOS FALSOS" em vez de "AO VIVO". A placa simulada é um ESP32 comum + tela, sem o LED RGB e o LDR da CYD.
 O chip de toque do simulador é diferente do da placa; o firmware detecta qual dos dois está presente.
 
 ## Como a TFT_eSPI funciona

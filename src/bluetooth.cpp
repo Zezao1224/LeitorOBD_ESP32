@@ -10,14 +10,13 @@
 #include "toque.h"
 
 static const uint8_t DURACAO_BUSCA = 10;               // x 1,28 s
-static const char* const SENHAS[] = { "1234", "0000" };   // as mais usadas nos ELM327
 
 static BluetoothSerial bt;
 static AparelhoBt lista[MAX_APARELHOS];
 static volatile uint8_t quantidade = 0;
 static volatile bool buscando = false;
 static volatile bool senhaRecusada = false;
-static const char* senha = SENHAS[0];
+static char senha[MAX_SENHA + 1] = "";   // a que a pessoa digitou
 static portMUX_TYPE trava = portMUX_INITIALIZER_UNLOCKED;   // a lista e usada por duas tarefas
 
 // ---------------------------------------------------------------------------
@@ -35,6 +34,24 @@ static uint32_t inicioFalso = 0;
 
 static uint8_t falsosAchados() {
   return min<uint32_t>((millis() - inicioFalso) / 700, NUM_FALSOS);
+}
+
+// Adaptador de mentira: a agua esquenta 1 C por segundo, de 25 ate 90
+static bool falsoConectado = false;
+static char falsaResposta[24] = "";
+static const char* falsoTexto = falsaResposta;
+
+static void falsoResponder(const char* pergunta) {
+  if (pergunta[0] == '\r') return;
+  if (!strcmp(pergunta, "0105")) {
+    const uint8_t agua = 25 + min<uint32_t>(millis() / 1000, 65);
+    snprintf(falsaResposta, sizeof(falsaResposta), "4105%02X\r>", agua + 40);
+  } else {
+    strcpy(falsaResposta, !strcmp(pergunta, "0100") ? "4100BE3EB811\r>" :
+                          !strcmp(pergunta, "010F") ? "410F4E\r>" :
+                          pergunta[0] == 'A'        ? "OK\r>" : "NO DATA\r>");
+  }
+  falsoTexto = falsaResposta;
 }
 
 // ---------------------------------------------------------------------------
@@ -93,8 +110,9 @@ static void aoAvisar(esp_bt_gap_cb_event_t evento, esp_bt_gap_cb_param_t* p) {
       break;
     case ESP_BT_GAP_PIN_REQ_EVT: {           // adaptador antigo: pede senha
       esp_bt_pin_code_t codigo = {};
-      memcpy(codigo, senha, 4);
-      esp_bt_gap_pin_reply(p->pin_req.bda, true, 4, codigo);
+      const uint8_t n = strlen(senha);       // vazia = recusa, e a tela pede a senha
+      memcpy(codigo, senha, n);
+      esp_bt_gap_pin_reply(p->pin_req.bda, n > 0, n, codigo);
       break;
     }
     case ESP_BT_GAP_CFM_REQ_EVT:             // aparelho novo: so pede confirmacao
@@ -163,24 +181,53 @@ AparelhoBt btAparelho(uint8_t i) {
   return a;
 }
 
-bool btParear(uint8_t i) {
-  AparelhoBt a = btAparelho(i);
-  if (noSimulador()) {
-    delay(2000);
-    return i == 0;   // so o "OBDII" aceita, para dar para ver as duas respostas
-  }
-
-  pararBusca();   // o ESP32 nao conecta enquanto procura
-  for (const char* tentativa : SENHAS) {
-    senha = tentativa;
-    senhaRecusada = false;
-    if (bt.connect(a.endereco)) return true;
-    if (!senhaRecusada) return false;   // falhou por outro motivo: outra senha nao ajuda
+// Aparelhos ja pareados ficam guardados na memoria da placa
+bool btJaPareado(uint8_t i) {
+  if (noSimulador()) return false;
+  const AparelhoBt a = btAparelho(i);
+  esp_bd_addr_t pareados[MAX_APARELHOS];
+  int n = MAX_APARELHOS;
+  if (esp_bt_gap_get_bond_device_list(&n, pareados) != ESP_OK) return false;
+  for (int k = 0; k < n; k++) {
+    if (memcmp(pareados[k], a.endereco, 6) == 0) return true;
   }
   return false;
 }
 
+ResultadoBt btParear(uint8_t i, const char* senhaDigitada) {
+  AparelhoBt a = btAparelho(i);
+  if (noSimulador()) {
+    delay(2000);
+    if (i != 0) return ResultadoBt::FALHOU;   // so o "OBDII" aceita, com a senha 1234
+    falsoConectado = (strcmp(senhaDigitada, "1234") == 0);
+    return falsoConectado ? ResultadoBt::CONECTADO : ResultadoBt::SENHA_RECUSADA;
+  }
+
+  pararBusca();   // o ESP32 nao conecta enquanto procura
+  strlcpy(senha, senhaDigitada, sizeof(senha));
+  senhaRecusada = false;
+  if (bt.connect(a.endereco)) return ResultadoBt::CONECTADO;
+  if (!senhaRecusada) return ResultadoBt::FALHOU;
+  esp_bt_gap_remove_bond_device(a.endereco);   // esquece a senha antiga, se havia
+  return ResultadoBt::SENHA_RECUSADA;
+}
+
+bool btConectado() {
+  return noSimulador() ? falsoConectado : bt.connected();
+}
+
+void btEscrever(const char* texto) {
+  if (noSimulador()) falsoResponder(texto);
+  else bt.print(texto);
+}
+
+int btLer() {
+  if (noSimulador()) return *falsoTexto ? *falsoTexto++ : -1;
+  return bt.available() ? bt.read() : -1;
+}
+
 void btDesligar() {
+  falsoConectado = false;
   if (noSimulador() || !btStarted()) return;
   pararBusca();
   bt.end();

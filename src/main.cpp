@@ -4,13 +4,15 @@
 //   1. Animacao de abertura (abertura.cpp)
 //   2. Tela inicial: Bluetooth OBD2 ou simulado (conexao.cpp)
 //      O botao PARAMETROS dela abre os ajustes (parametros.cpp)
-//   3. Painel com lambda, temperatura do oleo e da agua (painel.cpp)
+//   3. Painel com lambda e temperaturas (painel.cpp)
 //      O botao CONEXAO volta para a tela do passo 2
 //
 // Organizacao dos arquivos:
 //   main.cpp      -> liga a tela e chama as outras partes
 //   abertura.cpp  -> fade da logo de abertura
-//   sensores.cpp  -> de onde vem os valores (hoje: SIMULADOS)
+//   sensores.cpp  -> de onde vem os valores (simulados ou do carro)
+//   obd.cpp       -> perguntas ao carro pelo adaptador ELM327
+//   bluetooth.cpp -> busca, senha e conexao com o adaptador
 //   painel.cpp    -> como os valores aparecem na tela
 //   conexao.cpp   -> tela inicial: de onde vem os dados e botao PARAMETROS
 //   parametros.cpp-> tela de ajustes
@@ -47,9 +49,7 @@ void setup() {
   configCarregar();            // antes da abertura: ela precisa saber a logo escolhida
 
   mostrarAbertura();
-  escolherConexao();           // hoje so o SIMULADO entrega dados
-
-  sensoresIniciar();
+  sensoresIniciar(escolherConexao());
   painelIniciar();
 
   Serial.println("Pronto!");
@@ -58,9 +58,12 @@ void setup() {
 void loop() {
   int16_t x, y;
   if (toqueNovo(x, y) && painelTocouConexao(x, y)) {
-    escolherConexao();         // de la tambem se abre a tela de parametros
+    painelEncerrar();          // devolve a memoria: o Bluetooth precisa dela
+    sensoresIniciar(escolherConexao());   // de la tambem se abre a tela de parametros
     painelIniciar();           // redesenha o painel, ja com os limites atuais
   }
+
+  sensoresAtualizar();
 
   static uint32_t ultimo = 0;
   if (millis() - ultimo < ATUALIZAR_MS) return;

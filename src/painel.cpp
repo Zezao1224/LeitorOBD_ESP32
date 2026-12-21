@@ -12,6 +12,9 @@
 //  |  [=========       ]    |  [=========       ]     |
 //  +------------------------+-------------------------+
 //
+// No modo ao vivo, se o carro nao informa o oleo, o cartao dele mostra a
+// temperatura do AR da admissao. O que nao tem dado aparece como "--".
+//
 // Para a tela nao "piscar" ao atualizar, cada cartao e desenhado primeiro
 // numa SPRITE (uma imagem na RAM) e so depois enviado inteiro para a tela.
 
@@ -35,6 +38,7 @@ static const int16_t AGUA_X   = 162;
 
 // Faixa da barra do lambda
 static const float LAMBDA_MIN = 0.70f, LAMBDA_MAX = 1.30f;
+static const float AR_MAXIMO = 100.0f;     // fim de escala da barra do ar
 static const float AFR_GASOLINA = 14.7f;   // lambda 1.00 = 14,7 partes de ar para 1 de gasolina
 
 // Botao do cabecalho (no canto direito fica o SIMULADO / AO VIVO)
@@ -78,7 +82,9 @@ static void desenharLambda(float lambda) {
   // Estado da mistura
   const char* estado;
   uint16_t cor;
-  if (lambda < config.lambdaRica)       { estado = "RICA";  cor = COR_RICA; }
+  const bool semDado = isnan(lambda);
+  if (semDado)                          { estado = "SEM DADO"; cor = COR_ROTULO; }
+  else if (lambda < config.lambdaRica)  { estado = "RICA";  cor = COR_RICA; }
   else if (lambda > config.lambdaPobre) { estado = "POBRE"; cor = COR_ALERTA; }
   else                                  { estado = "IDEAL"; cor = COR_OK; }
 
@@ -89,7 +95,8 @@ static void desenharLambda(float lambda) {
 
   // Valor grande (fonte 7 = estilo display de 7 segmentos, 48 px de altura)
   char txt[8];
-  snprintf(txt, sizeof(txt), "%.2f", lambda);
+  if (semDado) strcpy(txt, "--");
+  else         snprintf(txt, sizeof(txt), "%.2f", lambda);
   s.setTextColor(cor);
   s.drawString(txt, 12, 28, 7);
 
@@ -97,7 +104,7 @@ static void desenharLambda(float lambda) {
   etiqueta(s, LAMBDA_W - 10, 8, estado, cor);
   s.setTextColor(COR_ROTULO);
   s.drawString("AFR", 186, 46, 2);
-  snprintf(txt, sizeof(txt), "%.1f", lambda * AFR_GASOLINA);
+  if (!semDado) snprintf(txt, sizeof(txt), "%.1f", lambda * AFR_GASOLINA);
   s.setTextDatum(TR_DATUM);
   s.setTextColor(TFT_WHITE);
   s.drawString(txt, LAMBDA_W - 12, 40, 4);
@@ -110,8 +117,10 @@ static void desenharLambda(float lambda) {
   s.fillRect(xRica,  by, xPobre - xRica,  bh, 0x0300);   // verde escuro
   s.fillRect(xPobre, by, bx + bw - xPobre, bh, 0x6000);  // vermelho escuro
 
-  const int16_t xv = mapear(lambda, LAMBDA_MIN, LAMBDA_MAX, bx, bx + bw);
-  s.fillRect(xv - 2, by - 4, 5, bh + 8, TFT_WHITE);
+  if (!semDado) {
+    const int16_t xv = mapear(lambda, LAMBDA_MIN, LAMBDA_MAX, bx, bx + bw);
+    s.fillRect(xv - 2, by - 4, 5, bh + 8, TFT_WHITE);
+  }
 
   // Escala embaixo da barra
   s.setTextColor(COR_ROTULO);
@@ -126,18 +135,22 @@ static void desenharLambda(float lambda) {
 }
 
 // ---------------------------------------------------------------------------
-// Cartao de temperatura (o mesmo desenho serve para oleo e agua)
+// Cartao de temperatura (o mesmo desenho serve para oleo, agua e ar).
+// lim nullptr = sem faixas de alerta.
 // ---------------------------------------------------------------------------
-static void desenharTemp(const char* nome, const LimitesTemp& lim, float maximo, float tempC, int16_t xTela) {
+static void desenharTemp(const char* nome, const LimitesTemp* lim, float maximo, float tempC, int16_t xTela) {
   TFT_eSprite& s = sprTemp;
   fundoCartao(s);
 
   const char* estado;
   uint16_t cor;
-  if (tempC < lim.frio)          { estado = "FRIO";    cor = COR_FRIO; }
-  else if (tempC <= lim.ok)      { estado = "OK";      cor = COR_OK; }
-  else if (tempC <= lim.atencao) { estado = "ATENCAO"; cor = COR_ATENCAO; }
-  else                           { estado = "ALERTA";  cor = COR_ALERTA; }
+  const bool semDado = isnan(tempC);
+  if (semDado)                    { estado = "SEM DADO"; cor = COR_ROTULO; }
+  else if (!lim)                  { estado = "";        cor = COR_ROTULO; }
+  else if (tempC < lim->frio)     { estado = "FRIO";    cor = COR_FRIO; }
+  else if (tempC <= lim->ok)      { estado = "OK";      cor = COR_OK; }
+  else if (tempC <= lim->atencao) { estado = "ATENCAO"; cor = COR_ATENCAO; }
+  else                            { estado = "ALERTA";  cor = COR_ALERTA; }
 
   s.setTextDatum(TL_DATUM);
   s.setTextColor(COR_ROTULO);
@@ -148,7 +161,8 @@ static void desenharTemp(const char* nome, const LimitesTemp& lim, float maximo,
 
   // Valor: numero grande + simbolo de grau + C
   char txt[6];
-  snprintf(txt, sizeof(txt), "%d", (int)lroundf(tempC));
+  if (semDado) strcpy(txt, "--");
+  else         snprintf(txt, sizeof(txt), "%d", (int)lroundf(tempC));
   s.setTextColor(TFT_WHITE);
   s.drawString(txt, 104, 30, 7);
   s.drawCircle(112, 34, 3, TFT_WHITE);
@@ -158,13 +172,23 @@ static void desenharTemp(const char* nome, const LimitesTemp& lim, float maximo,
   // Barra de 0 ate o maximo
   const int16_t bx = 10, bw = TEMP_W - 20, by = 84, bh = 8;
   s.fillRoundRect(bx, by, bw, bh, 3, COR_TRILHO);
-  const int16_t preenchido = mapear(tempC, 0, maximo, 0, bw);
+  const int16_t preenchido = semDado ? 0 : mapear(tempC, 0, maximo, 0, bw);
   if (preenchido > 0) s.fillRoundRect(bx, by, preenchido, bh, 3, cor);
 
   s.pushSprite(xTela, TEMP_Y);
 }
 
 // ---------------------------------------------------------------------------
+static const uint32_t RAM_DE_FOLGA = 30000;   // o Bluetooth precisa de memoria para trabalhar
+
+static bool criarSprites(uint8_t bitsDeCor) {
+  painelEncerrar();
+  sprLambda.setColorDepth(bitsDeCor);
+  sprTemp.setColorDepth(bitsDeCor);
+  return sprLambda.createSprite(LAMBDA_W, LAMBDA_H) && sprTemp.createSprite(TEMP_W, TEMP_H) &&
+         ESP.getFreeHeap() >= RAM_DE_FOLGA;
+}
+
 void painelIniciar() {
   tft.fillScreen(COR_FUNDO);
 
@@ -173,23 +197,30 @@ void painelIniciar() {
   tft.drawFastHLine(0, 23, tft.width(), COR_BORDA);
 
   // As sprites ocupam RAM: 312x104 + 154x100 pixels x 2 bytes = ~95 KB
-  // Na volta das outras telas elas ja existem e createSprite so as reaproveita.
-  if (!sprLambda.createSprite(LAMBDA_W, LAMBDA_H) || !sprTemp.createSprite(TEMP_W, TEMP_H)) {
+  // Com o Bluetooth ligado pode nao caber: ai usa menos cores e metade da RAM.
+  if (!criarSprites(16) && !criarSprites(8)) {
     Serial.println("ERRO: sem RAM para as sprites do painel");
   }
+  Serial.printf("Painel com %d bits de cor, RAM livre: %u\n", sprTemp.getColorDepth(), ESP.getFreeHeap());
+}
+
+void painelEncerrar() {
+  sprLambda.deleteSprite();
+  sprTemp.deleteSprite();
 }
 
 void painelAtualizar(const Leituras& l) {
-  // Aviso de dados de teste no canto do cabecalho
+  // De onde vem os dados, no canto do cabecalho (verde = lendo o carro)
   tft.setTextDatum(TR_DATUM);
-  tft.setTextColor(l.simulado ? COR_RICA : COR_OK, COR_FUNDO);
-  tft.setTextPadding(90);
-  tft.drawString(l.simulado ? "SIMULADO" : "AO VIVO", tft.width() - 8, 4, 2);
+  tft.setTextColor(strcmp(l.aviso, "AO VIVO") == 0 ? COR_OK : COR_RICA, COR_FUNDO);
+  tft.setTextPadding(120);
+  tft.drawString(l.aviso, tft.width() - 8, 4, 2);
   tft.setTextPadding(0);
 
   desenharLambda(l.lambda);
-  desenharTemp("OLEO", config.oleo, OLEO_MAXIMO, l.oleoC, OLEO_X);
-  desenharTemp("AGUA", config.agua, AGUA_MAXIMO, l.aguaC, AGUA_X);
+  if (l.simulado || !isnan(l.oleoC)) desenharTemp("OLEO", &config.oleo, OLEO_MAXIMO, l.oleoC, OLEO_X);
+  else                               desenharTemp("AR", nullptr, AR_MAXIMO, l.arC, OLEO_X);
+  desenharTemp("AGUA", &config.agua, AGUA_MAXIMO, l.aguaC, AGUA_X);
 }
 
 // A area de toque e maior que o desenho: o botao e baixo para acertar com o dedo

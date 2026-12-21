@@ -1,3 +1,5 @@
+// No modo BLUETOOTH os valores vem do carro (obd.cpp).
+//
 // Leituras SIMULADAS, com comportamento parecido com o de um carro real:
 //
 //  - Agua: motor frio (25 C) esquentando ate ~90 C, depois oscila pouco.
@@ -8,8 +10,11 @@
 //            corte de combustivel na desaceleracao (mistura pobre).
 
 #include <Arduino.h>
+#include "obd.h"
 #include "sensores.h"
+#include "toque.h"
 
+static FonteDados fonteAtual = FonteDados::SIMULADO;
 static uint32_t inicioMs = 0;
 static float lambdaFiltrado = 1.0f;
 
@@ -18,15 +23,46 @@ static float ruido(float amplitude) {
   return amplitude * ((random(-1000, 1001)) / 1000.0f);
 }
 
-void sensoresIniciar() {
+void sensoresIniciar(FonteDados fonte) {
+  fonteAtual = fonte;
+  if (fonte == FonteDados::BLUETOOTH) obdIniciar();
   inicioMs = millis();
 }
 
+void sensoresAtualizar() {
+  if (fonteAtual == FonteDados::BLUETOOTH) obdAtualizar();
+}
+
+static const char* avisoObd() {
+  switch (obdEstado()) {
+    case EstadoObd::LENDO:         return noSimulador() ? "DADOS FALSOS" : "AO VIVO";   // la o adaptador e de mentira
+    case EstadoObd::SEM_CARRO:     return "SEM CARRO";
+    case EstadoObd::SEM_BLUETOOTH: return "SEM BLUETOOTH";
+    default:                       return "PREPARANDO";
+  }
+}
+
+static Leituras lerCarro() {
+  const TemperaturasObd t = obdTemperaturas();
+  Leituras l;
+  l.lambda = NAN;      // o Fit nao informa o lambda, so rica/pobre
+  l.oleoC = t.oleo;
+  l.aguaC = t.agua;
+  l.arC = t.ar;
+  l.aviso = avisoObd();
+  l.simulado = false;
+  return l;
+}
+
 Leituras sensoresLer() {
+  if (fonteAtual == FonteDados::BLUETOOTH) return lerCarro();
+
   const float t = (millis() - inicioMs) / 1000.0f;   // segundos desde que ligou
 
   Leituras l;
   l.simulado = true;
+  l.aviso = "SIMULADO";
+  l.arC = NAN;
 
   // --- Agua: aquecimento exponencial ate 90 C ---
   l.aguaC = 90.0f - 65.0f * expf(-t / 25.0f) + 2.0f * sinf(t / 7.0f) + ruido(0.3f);
