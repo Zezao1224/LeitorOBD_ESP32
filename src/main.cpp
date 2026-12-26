@@ -46,6 +46,9 @@ void setup() {
   tft.setSwapBytes(true);      // pixels das imagens estao na ordem normal do ESP32
 
   toqueIniciar();
+  // Esta placa mostra as cores em negativo; a inversao desfaz isso.
+  // No simulador as cores ja saem certas.
+  if (!noSimulador()) tft.invertDisplay(true);
   configCarregar();            // antes da abertura: ela precisa saber a logo escolhida
 
   mostrarAbertura();
