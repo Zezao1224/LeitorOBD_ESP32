@@ -10,6 +10,7 @@
 #include <Arduino.h>
 #include "abertura.h"
 #include "config.h"
+#include "imagem.h"
 #include "tela.h"
 #include "padrao/obdsp2.h"   // logo generica
 // Logos geradas por tools/converter_logo.py.
@@ -34,7 +35,7 @@ struct Imagem {
 };
 
 // Na mesma ordem dos botoes da aba LOGO (parametros.cpp)
-static const Imagem LOGOS[NUM_LOGOS] = {
+static const Imagem LOGOS[LOGO_CELULAR] = {
   { obdsp2, OBDSP2_W, OBDSP2_H },   // 0 = generica
   { logo,   LOGO_W,   LOGO_H   },   // 1
   { logo2,  LOGO2_W,  LOGO2_H  },   // 2
@@ -54,7 +55,7 @@ static const uint32_t FADE_OUT_MS = 1000;   // logo apagando
 // Cada pixel e RGB565: 5 bits de vermelho, 6 de verde, 5 de azul.
 // ---------------------------------------------------------------------------
 static void desenharImagem(const Imagem& img, uint16_t brilho) {
-  static uint16_t linha[240];   // uma linha da imagem por vez (economiza RAM)
+  static uint16_t linha[320];   // uma linha da imagem por vez (economiza RAM)
 
   const int16_t x0 = (tft.width()  - img.w) / 2;
   const int16_t y0 = (tft.height() - img.h) / 2;
@@ -95,7 +96,9 @@ static void fade(const Imagem& img, uint32_t duracaoMs, bool acendendo) {
 }
 
 void mostrarAbertura() {
-  const Imagem& img = LOGOS[config.logoInicial];
+  Imagem img = LOGOS[config.logoInicial < LOGO_CELULAR ? config.logoInicial : 0];
+  const uint16_t* doCelular = imagemPixels();
+  if (config.logoInicial == LOGO_CELULAR && doCelular) img = { doCelular, IMAGEM_W, IMAGEM_H };
 
   tft.fillScreen(TFT_BLACK);
   fade(img, FADE_IN_MS, true);

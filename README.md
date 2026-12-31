@@ -37,7 +37,7 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
   - No canto: "SIMULADO" (valores de teste), "AO VIVO" (lendo o carro), "SEM CARRO" (o adaptador responde,
     mas o carro não: ligue a chave) ou "CONECTANDO" (procurando o último adaptador)
 - Parâmetros (botão **PARAMETROS** na tela inicial, embaixo das opções de conexão): limites de lambda, óleo e água, e qual
-  logo aparece na abertura (OBDSP2, LOGO 1 ou LOGO 2). Fica salvo na memória da placa ao tocar em **VOLTAR**.
+  logo aparece na abertura (OBDSP2, LOGO 1, LOGO 2 ou MINHA). Fica salvo na memória da placa ao tocar em **VOLTAR**.
 
 ## Honda Fit (dados ao vivo)
 | Dado | No painel |
@@ -69,6 +69,8 @@ Só é possível um aparelho por vez: desconecte o celular ou o computador do ad
 | `src/bluetooth.cpp` | Busca, senha e conexão Bluetooth |
 | `src/parametros.cpp` | Tela de parâmetros |
 | `src/config.h` / `config.cpp` | Valores padrão dos parâmetros e gravação na memória |
+| `src/envio.cpp` / `pagina.h` | Recebe a imagem da abertura pelo Wi-Fi; a página que o celular abre |
+| `src/imagem.cpp` | Guarda essa imagem na placa |
 | `src/logs.cpp` | Erros e avisos do carro: guarda e mostra |
 | `src/toque.cpp` | Leitura do toque (placa real e simulador) |
 | `src/ui.h` | Cores e botão comuns a todas as telas |
@@ -77,6 +79,15 @@ Faixas de alerta padrão (em `config.h`, ajustáveis na tela de parâmetros): la
 água OK de 70 a 100 °C.
 
 ## Como trocar a logo
+### Pelo celular
+1. Na placa, abra **PARAMETROS → LOGO → ENVIAR IMAGEM DO CELULAR**.
+2. Aponte a câmera para o QR code e entre no Wi-Fi **LeitorOBD** (é da própria placa, sem internet).
+3. Aponte para o segundo QR code, escolha a foto, ajuste e toque em **Enviar para a placa**.
+
+A página reduz a foto para 320x240 e converte no próprio celular. A placa guarda a imagem (150 KB), reinicia e já
+mostra ela na abertura. Em **PARAMETROS → LOGO** ela aparece como **MINHA**.
+
+### No computador, dentro do programa
 O repositório traz só logos **provisórias** (`imagens/logo*.png` → `src/padrao/`).
 Logos de marca ficam em `imagens/marca/` e `src/marca/`, que estão no `.gitignore`
 e não vão para o GitHub. Se `src/marca/` existir, o firmware usa ela automaticamente.

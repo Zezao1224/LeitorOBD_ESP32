@@ -11,6 +11,8 @@
 #include <Arduino.h>
 #include "parametros.h"
 #include "config.h"
+#include "envio.h"
+#include "imagem.h"
 #include "toque.h"
 #include "ui.h"
 
@@ -50,10 +52,12 @@ static const Botao BT_ABAS[NUM_ABAS] = {
 };
 // Na mesma ordem das logos em abertura.cpp
 static const Botao BT_LOGO[NUM_LOGOS] = {
-  {   4, 90, 100, 70, "OBDSP2" },
-  { 110, 90, 100, 70, "LOGO 1" },
-  { 216, 90, 100, 70, "LOGO 2" },
+  {   4, 80, 75, 56, "OBDSP2" },
+  {  83, 80, 75, 56, "LOGO 1" },
+  { 162, 80, 75, 56, "LOGO 2" },
+  { 241, 80, 75, 56, "MINHA" },
 };
+static const Botao BT_ENVIAR = { 4, 146, 312, 42, "ENVIAR IMAGEM DO CELULAR" };
 static const Botao BT_VOLTAR = { 80, 198, 160, 38, "VOLTAR" };
 
 static const int16_t VALOR_X = 226;   // centro do numero, entre [-] e [+]
@@ -89,6 +93,7 @@ static void desenharValor(uint8_t aba, uint8_t i, uint16_t cor = TFT_WHITE) {
 static void desenharLogos() {
   for (uint8_t i = 0; i < NUM_LOGOS; i++) {
     if (config.logoInicial == i) BT_LOGO[i].desenhar(COR_OK, TFT_BLACK);
+    else if (i == LOGO_CELULAR && !imagemPixels()) BT_LOGO[i].desenhar(COR_FUNDO, COR_BORDA);   // ainda nao ha
     else                         BT_LOGO[i].desenhar(COR_CARTAO, COR_ROTULO);
   }
 }
@@ -100,8 +105,9 @@ static void desenharConteudo(uint8_t aba) {
   if (aba == ABA_LOGO) {
     tft.setTextDatum(MC_DATUM);
     tft.setTextColor(COR_ROTULO, COR_FUNDO);
-    tft.drawString("Qual logo aparece ao ligar?", 160, 66, 2);
+    tft.drawString("Qual logo aparece ao ligar?", 160, 62, 2);
     desenharLogos();
+    BT_ENVIAR.desenhar();
     return;
   }
 
@@ -146,6 +152,7 @@ static bool tocouLinhas(uint8_t aba, int16_t x, int16_t y) {
 
 static bool tocouLogos(int16_t x, int16_t y) {
   for (uint8_t i = 0; i < NUM_LOGOS; i++) {
+    if (i == LOGO_CELULAR && !imagemPixels()) continue;
     if (BT_LOGO[i].contem(x, y) && config.logoInicial != i) {
       config.logoInicial = i;
       desenharLogos();
@@ -156,14 +163,17 @@ static bool tocouLogos(int16_t x, int16_t y) {
 }
 
 // ---------------------------------------------------------------------------
-void mostrarParametros() {
-  uint8_t aba = ABA_LAMBDA;
-  bool mudou = false;
-
+static void desenharTela(uint8_t aba) {
   tft.fillScreen(COR_FUNDO);
   desenharAbas(aba);
   desenharConteudo(aba);
   BT_VOLTAR.desenhar();
+}
+
+void mostrarParametros() {
+  uint8_t aba = ABA_LAMBDA;
+  bool mudou = false;
+  desenharTela(aba);
 
   while (true) {
     delay(10);
@@ -178,6 +188,16 @@ void mostrarParametros() {
         desenharAbas(aba);
         desenharConteudo(aba);
       }
+    }
+
+    if (aba == ABA_LOGO && BT_ENVIAR.contem(x, y)) {
+      if (receberImagem()) {
+        config.logoInicial = LOGO_CELULAR;
+        configSalvar();
+        ESP.restart();         // ja mostra a imagem nova e volta sozinha para o carro
+      }
+      desenharTela(aba);
+      continue;
     }
 
     if (aba == ABA_LOGO) mudou |= tocouLogos(x, y);
