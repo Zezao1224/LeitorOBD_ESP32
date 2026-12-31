@@ -1,17 +1,16 @@
 // Tela inicial / de conexao (320 x 240), entre a abertura e o painel
 //
-//   Opcoes:                          Bluetooth:
+//   Inicio:                          Bluetooth:
 //  +---------------------------+    +---------------------------+
 //  | CONEXAO                   |    | BLUETOOTH OBD2 Procurando |
-//  +---------------------------+    +---------------------------+
-//  | (B)  BLUETOOTH OBD2       |    | OBDII               perto |
-//  |      Adaptador do carro   |    | Celular             medio |  <- tocar pareia
-//  +---------------------------+    | Fone                longe |
-//  | (>)  SIMULADO             |    | Ja pareado     [ESQUECER] |
-//  |      Valores de teste     |    +---------------------------+
-//  +---------------------------+    | VOLTAR | BUSCAR  |  MAIS  |
-//  |PARAMETROS|LOGS|LAYOUT: ..|    +---------------------------+
-//  +---------------------------+
+//  +------+------+------+------+    +---------------------------+
+//  | (B)  | (>)  | [##] | -o-  |    | OBDII               perto |
+//  |BLUET.|SIMUL.|LAYOUT|AJUST.|    | Celular             medio |  <- tocar pareia
+//  +------+------+------+------+    | Fone                longe |
+//  | /!\  |                    |    | Ja pareado     [ESQUECER] |
+//  | LOGS |   (lugares livres) |    +---------------------------+
+//  +------+--------------------+    | VOLTAR | BUSCAR  |  MAIS  |
+//                                   +---------------------------+
 //
 // Ao tocar em um aparelho novo, um teclado numerico pede a senha dele.
 //
@@ -20,20 +19,14 @@
 #include <Arduino.h>
 #include "bluetooth.h"
 #include "conexao.h"
+#include "icones.h"
 #include "layouts.h"
 #include "logs.h"
 #include "parametros.h"
 #include "toque.h"
 #include "ui.h"
 
-static const uint16_t COR_BLUETOOTH = 0x5D1F;   // azul
-
 //                                    x    y    w    h
-static const Botao OPCAO_BLUETOOTH  = {  4,  28, 312,  80, "BLUETOOTH OBD2" };
-static const Botao OPCAO_SIMULADO   = {  4, 112, 312,  80, "SIMULADO" };
-static const Botao BOTAO_PARAMETROS = {  4, 196,  98,  40, "PARAMETROS" };
-static const Botao BOTAO_LOGS       = { 106, 196, 62,  40, "LOGS" };
-static const Botao BOTAO_LAYOUT     = { 172, 196, 144, 40, "" };   // o texto diz qual e o atual
 static const Botao BOTAO_VOLTAR     = {  4, 192, 312,  44, "VOLTAR" };
 
 // Embaixo da lista de aparelhos
@@ -63,45 +56,9 @@ static void cartao(int16_t x, int16_t y, int16_t w, int16_t h) {
   tft.drawRoundRect(x, y, w, h, 8, COR_BORDA);
 }
 
-// Opcao grande: titulo e subtitulo (o icone e desenhado depois, a esquerda)
-static void desenharOpcao(const Botao& b, const char* subtitulo) {
-  cartao(b.x, b.y, b.w, b.h);
-  tft.setTextDatum(TL_DATUM);
-  tft.setTextColor(TFT_WHITE, COR_CARTAO);
-  tft.drawString(b.texto, b.x + 72, b.y + 16, 4);
-  tft.setTextColor(COR_ROTULO, COR_CARTAO);
-  tft.drawString(subtitulo, b.x + 72, b.y + 48, 2);
-}
-
-// Simbolo do Bluetooth com centro em (x, y)
-static void simboloBluetooth(int16_t x, int16_t y) {
-  for (int16_t i = 0; i < 3; i++) {   // 3 vezes, lado a lado, para o traco ficar grosso
-    tft.drawLine(x + i, y - 20, x + i, y + 20, COR_BLUETOOTH);
-    tft.drawLine(x + i, y - 20, x + i + 10, y - 10, COR_BLUETOOTH);
-    tft.drawLine(x + i + 10, y - 10, x + i - 10, y + 10, COR_BLUETOOTH);
-    tft.drawLine(x + i, y + 20, x + i + 10, y + 10, COR_BLUETOOTH);
-    tft.drawLine(x + i + 10, y + 10, x + i - 10, y - 10, COR_BLUETOOTH);
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Telas
 // ---------------------------------------------------------------------------
-static void desenharOpcoes() {
-  cabecalho("CONEXAO");
-  desenharOpcao(OPCAO_BLUETOOTH, "Conectar ao adaptador do carro");
-  simboloBluetooth(39, 68);
-  desenharOpcao(OPCAO_SIMULADO, "Valores de teste, sem o carro");
-  tft.fillTriangle(30, 134, 30, 170, 54, 152, COR_RICA);   // simbolo de "play"
-  BOTAO_PARAMETROS.desenhar();
-  BOTAO_LOGS.desenhar();
-  char txt[24];
-  snprintf(txt, sizeof(txt), "LAYOUT: %s", LAYOUTS[config.layout].nome);
-  Botao layout = BOTAO_LAYOUT;
-  layout.texto = txt;
-  layout.desenhar();
-}
-
 // Texto pequeno no canto direito do cabecalho
 static void status(const char* txt, uint16_t cor) {
   tft.setTextDatum(TR_DATUM);
@@ -341,6 +298,62 @@ static bool telaBluetooth() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Tela inicial: grade de quadrados, 4 colunas x 2 linhas
+// ---------------------------------------------------------------------------
+// O que cada quadrado faz. Devolve true para ir ao painel, dizendo em "fonte" de onde vem os dados.
+static bool abrirBluetooth(FonteDados& fonte) {
+  fonte = FonteDados::BLUETOOTH;
+  return telaBluetooth();   // false: tocou em VOLTAR
+}
+static bool abrirSimulado(FonteDados& fonte) {
+  fonte = FonteDados::SIMULADO;
+  return true;
+}
+static bool abrirLayout(FonteDados&)     { escolherLayout();    return false; }
+static bool abrirParametros(FonteDados&) { mostrarParametros(); return false; }
+static bool abrirLogs(FonteDados&)       { mostrarLogs();       return false; }
+
+static const char* nomeDoLayout() { return LAYOUTS[config.layout].nome; }
+
+struct Quadrado {
+  const char* nome;                        // fonte 2, ate 71 px
+  void (*icone)(int16_t x, int16_t y);     // icones.h
+  bool (*abrir)(FonteDados& fonte);
+  const char* (*legenda)();                // letra pequena embaixo do nome; pode faltar
+};
+
+// Na ordem da tela. Para acrescentar um quadrado, basta uma linha aqui (cabem 8).
+static const Quadrado QUADRADOS[] = {
+  { "BLUETOOTH", iconeBluetooth,  abrirBluetooth },
+  { "SIMULADO",  iconeSimulado,   abrirSimulado },
+  { "LAYOUT",    iconeLayout,     abrirLayout, nomeDoLayout },
+  { "AJUSTES",   iconeParametros, abrirParametros },   // PARAMETROS nao cabe na largura
+  { "LOGS",      iconeLogs,       abrirLogs },
+};
+static const uint8_t NUM_QUADRADOS = sizeof(QUADRADOS) / sizeof(QUADRADOS[0]);
+static_assert(NUM_QUADRADOS <= 8, "a tela inicial so tem 8 lugares");
+
+static Botao quadrado(uint8_t i) {
+  return { (int16_t)(4 + (i % 4) * 79), (int16_t)(28 + (i / 4) * 106), 75, 102, QUADRADOS[i].nome };
+}
+
+static void desenharOpcoes() {
+  cabecalho("CONEXAO");
+  for (uint8_t i = 0; i < NUM_QUADRADOS; i++) {
+    const Botao b = quadrado(i);
+    const int16_t meio = b.x + b.w / 2;
+    cartao(b.x, b.y, b.w, b.h);
+    QUADRADOS[i].icone(meio, b.y + 36);
+    tft.setTextDatum(MC_DATUM);
+    tft.setTextColor(TFT_WHITE, COR_CARTAO);
+    tft.drawString(b.texto, meio, b.y + 72, 2);
+    if (!QUADRADOS[i].legenda) continue;
+    tft.setTextColor(COR_ROTULO, COR_CARTAO);
+    tft.drawString(QUADRADOS[i].legenda(), meio, b.y + 89, 1);
+  }
+}
+
 FonteDados escolherConexao() {
   if (btReconectando()) mensagem("Adaptador OBD2", "Cancelando...", COR_RICA, "Pode levar alguns segundos");
   btDesligar();              // larga a conexao anterior, se havia
@@ -348,22 +361,12 @@ FonteDados escolherConexao() {
   while (true) {
     int16_t x, y;
     if (toqueNovo(x, y)) {
-      if (OPCAO_SIMULADO.contem(x, y)) return FonteDados::SIMULADO;
-      if (OPCAO_BLUETOOTH.contem(x, y)) {
-        if (telaBluetooth()) return FonteDados::BLUETOOTH;
-        desenharOpcoes();   // tocou em VOLTAR
-      }
-      if (BOTAO_PARAMETROS.contem(x, y)) {
-        mostrarParametros();   // so volta ao tocar em VOLTAR
-        desenharOpcoes();
-      }
-      if (BOTAO_LOGS.contem(x, y)) {
-        mostrarLogs();
-        desenharOpcoes();
-      }
-      if (BOTAO_LAYOUT.contem(x, y)) {
-        escolherLayout();
-        desenharOpcoes();
+      for (uint8_t i = 0; i < NUM_QUADRADOS; i++) {
+        if (!quadrado(i).contem(x, y)) continue;
+        FonteDados fonte;
+        if (QUADRADOS[i].abrir(fonte)) return fonte;
+        desenharOpcoes();   // voltou da tela aberta
+        break;
       }
     }
     delay(10);

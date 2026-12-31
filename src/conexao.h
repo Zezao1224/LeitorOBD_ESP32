@@ -1,5 +1,5 @@
 // Tela inicial, logo depois da abertura: Bluetooth OBD2 ou simulado.
-// O botao PARAMETROS dela abre os ajustes (parametros.cpp).
+// O quadrado AJUSTES dela abre os parametros (parametros.cpp).
 #pragma once
 
 enum class FonteDados { SIMULADO, BLUETOOTH };

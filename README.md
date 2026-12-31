@@ -12,7 +12,8 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
 ## O que aparece na tela
 - Abertura: uma logo acende suavemente, fica 1 s e apaga suavemente. Vem com a genérica
   **OBDSP2**; a sua é escolhida na tela de parâmetros. Tempos no começo de `src/abertura.cpp`.
-- Conexão (tela inicial): escolha entre **Bluetooth OBD2** (procura aparelhos por perto, pede a senha
+- Conexão (tela inicial): quadrados com ícone para **Bluetooth**, **Simulado**, **Layout** (mostra o atual),
+  **Ajustes** (parâmetros) e **Logs**. Escolha entre **Bluetooth OBD2** (procura aparelhos por perto, pede a senha
   do adaptador que você tocar e abre o painel com os dados do carro) e
   **Simulado** (valores de teste). Durante o "Conectando...", **VOLTAR** cancela e mostra a lista de novo. Aparelhos já
   pareados têm o botão **ESQUECER**, que apaga a senha guardada. O botão **CONEXAO** no topo do painel volta para esta tela.
@@ -30,13 +31,13 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
   - Erros: códigos de falha do carro (modos 03 e 07 do OBD2), lidos ao conectar e a cada minuto. A placa só lê, nunca apaga
   - Avisos: água ou óleo em ATENCAO ou ALERTA, e queda da conexão
   - A placa não tem relógio: "Lig. 12  03:25" é a 12ª ligação que anotou algo, 3 min 25 s depois de ligar
-- O layout também é escolhido na tela inicial, no botão **LAYOUT**
+- O layout também é escolhido na tela inicial, no quadrado **LAYOUT**
 - No painel:
   - **Lambda** em destaque (CLASSICO), com AFR (gasolina, 14,7), estado RICA / IDEAL / POBRE e barra de 0,70 a 1,30
   - **Óleo** e **Água** em °C, com estado FRIO / OK / ATENCAO / ALERTA e barra
   - No canto: "SIMULADO" (valores de teste), "AO VIVO" (lendo o carro), "SEM CARRO" (o adaptador responde,
     mas o carro não: ligue a chave) ou "CONECTANDO" (procurando o último adaptador)
-- Parâmetros (botão **PARAMETROS** na tela inicial, embaixo das opções de conexão): limites de lambda, óleo e água, e qual
+- Parâmetros (quadrado **AJUSTES** na tela inicial): limites de lambda, óleo e água, e qual
   logo aparece na abertura (OBDSP2, LOGO 1, LOGO 2 ou MINHA). Fica salvo na memória da placa ao tocar em **VOLTAR**.
 
 ## Honda Fit (dados ao vivo)
@@ -81,12 +82,12 @@ Faixas de alerta padrão (em `config.h`, ajustáveis na tela de parâmetros): la
 
 ## Como trocar a logo
 ### Pelo celular
-1. Na placa, abra **PARAMETROS → LOGO → ENVIAR IMAGEM DO CELULAR**.
+1. Na placa, abra **AJUSTES → LOGO → ENVIAR IMAGEM DO CELULAR**.
 2. Aponte a câmera para o QR code e entre no Wi-Fi **LeitorOBD** (é da própria placa, sem internet).
 3. Aponte para o segundo QR code, escolha a foto, ajuste e toque em **Enviar para a placa**.
 
 A página reduz a foto para 320x240 e converte no próprio celular. A placa guarda a imagem (150 KB), reinicia e já
-mostra ela na abertura. Em **PARAMETROS → LOGO** ela aparece como **MINHA**.
+mostra ela na abertura. Em **AJUSTES → LOGO** ela aparece como **MINHA**.
 
 ### No computador, dentro do programa
 O repositório traz só logos **provisórias** (`imagens/logo*.png` → `src/padrao/`).
@@ -103,7 +104,7 @@ e não vão para o GitHub. Se `src/marca/` existir, o firmware usa ela automatic
    py tools/converter_logo.py imagens/marca/sua_logo2.png --nome logo2
    ```
    Use `--max 200` para mudar o tamanho (padrão 180 px, máx. 240).
-3. Compile de novo e escolha a logo em **PARAMETROS → LOGO** (`logo` = LOGO 1, `logo2` = LOGO 2).
+3. Compile de novo e escolha a logo em **AJUSTES → LOGO** (`logo` = LOGO 1, `logo2` = LOGO 2).
 
 Na primeira vez, instale o Pillow: `py -m pip install --user pillow`.
 Uma logo de 180x180 ocupa ~63 KB do firmware.
