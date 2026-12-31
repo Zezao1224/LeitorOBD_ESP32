@@ -8,7 +8,7 @@
 //  |      | resp.|      |      |      |     +-------+-------+-------+-------+
 //  +------+------+------+------+------+     | RPM   |       | AR    |       |
 //
-// O fundo do quadrado tem a cor do estado; sem limites, fica neutro.
+// O fundo do quadrado tem a cor do estado; com os limites desligados, fica neutro.
 // O que o carro nao informa fica apagado, com um risco e "nao responde".
 // Quadrado que ocupa mais de um lugar ganha o grafico dos ultimos 2 minutos.
 
@@ -194,14 +194,20 @@ void quadradosAtualizar(const Leituras& l) {
   if (!spr.created()) return;
   for (uint8_t i = 0; i < NUM_DADOS; i++) {
     if (!pecas[i].dado) continue;
-    const Dado& d = DADOS[pecas[i].dado - 1];
+    const uint8_t n = pecas[i].dado - 1;
+    const Dado& d = DADOS[n];
     const float v = l.*d.campo;
 
     char texto[8];
     if (isnan(v))          strcpy(texto, millis() - inicio < ESPERA_MS ? "--" : "x");
     else if (d.casas == 0) snprintf(texto, sizeof(texto), "%d", (int)lroundf(v));   // "%.0f" mostraria "-0"
     else                   snprintf(texto, sizeof(texto), "%.*f", d.casas, v);
-    const uint16_t cor = (d.campo == &Leituras::lambda) ? estadoLambda(v).cor : estadoTemp(d.limites, v).cor;
+    const LimitesTemp* lim = limitesDe(config, n);      // nullptr = lambda
+    uint16_t cor = COR_ROTULO;                          // desligado: neutro
+    if (config.ligados & (1UL << n)) {
+      cor = lim ? estadoTemp(lim, v).cor : estadoLambda(v).cor;
+      if (d.baixoRuim && v < lim->frio) cor = COR_ALERTA;
+    }
     const uint32_t versao = temGrafico(pecas[i]) ? historicoVersao() : 0;
 
     // So redesenha o que mudou

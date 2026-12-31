@@ -21,8 +21,8 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
     novo até conseguir. **ESQUECER** desfaz isso.
 - Painel, em dois layouts (botão **LAYOUTS** no topo; a escolha fica salva):
   - **CLASSICO**: lambda em destaque, óleo e água, descritos abaixo
-  - **QUADRADOS**: 20 quadradinhos, um por dado; o que o carro não informa fica cinza, com "nao responde". Lambda, óleo e água mudam de cor pelos
-    limites da tela de parâmetros; os outros ficam neutros
+  - **QUADRADOS**: 20 quadradinhos, um por dado; o que o carro não informa fica cinza, com "nao responde". Cada quadrado muda de cor pelos
+    limites da tela de parâmetros; com o limite desligado, fica neutro
   - **MEU 1 a MEU 4**: montados pela pessoa. Em **LAYOUTS**, toque em **CRIAR** e arraste os dados da direita para a
     grade (até 12). Arraste entre os lugares para trocar, ou para fora da grade para tirar. Puxe o canto de baixo,
     à direita, para mudar o tamanho: quadrado maior que um lugar ganha um gráfico de linha dos últimos 2 minutos.
@@ -39,8 +39,14 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
     mas o carro não: ligue a chave) ou "CONECTANDO" (procurando o último adaptador)
 - Ajustes da tela (**TELA**, na tela inicial): brilho (10 a 100%), saturação das cores (0 a 200%; 100% é o original) e
   inverter cores. O efeito aparece na hora e vale no aplicativo todo, também depois de desligar. **PADRAO** volta tudo ao original.
-- Parâmetros (quadrado **AJUSTES** na tela inicial): limites de lambda, óleo e água, e qual
-  logo aparece na abertura (OBDSP2, LOGO 1, LOGO 2 ou MINHA). Fica salvo na memória da placa ao tocar em **VOLTAR**.
+- Parâmetros (quadrado **AJUSTES** na tela inicial): limites dos 20 dados e logo da abertura.
+  Fica salvo na memória da placa ao tocar em **VOLTAR**.
+  - Toque em um dado (os ligados têm uma marca verde) para abrir a tela dele: **LIGADO / DESLIGADO**, **MINIMO**, **OK ate** e
+    **ATENCAO ate**. Segurar **-** ou **+** repete. Um valor fora da faixa ou fora de ordem é recusado e fica vermelho
+  - Cores do quadrado: azul abaixo do mínimo (vermelho na bateria e no tanque), verde OK, amarelo ATENCAO, vermelho acima disso (lambda: laranja rica, verde ideal,
+    vermelho pobre)
+  - **DESLIGADO** só deixa o quadrado neutro: o layout CLASSICO e os avisos de LOGS continuam usando os limites de lambda, óleo e água
+  - **LOGO** escolhe a logo da abertura (OBDSP2, LOGO 1, LOGO 2 ou MINHA)
 
 ## Honda Fit (dados ao vivo)
 | Dado | No painel |
@@ -80,8 +86,9 @@ Só é possível um aparelho por vez: desconecte o celular ou o computador do ad
 | `src/toque.cpp` | Leitura do toque (placa real e simulador) |
 | `src/ui.h` | Cores e botão comuns a todas as telas |
 
-Faixas de alerta padrão (em `config.h`, ajustáveis na tela de parâmetros): lambda ideal entre 0,95 e 1,05; óleo OK de 80 a 120 °C;
-água OK de 70 a 100 °C.
+Limites padrão (na tabela `DADOS` de `src/dados.cpp`; o lambda em `src/config.h`), ajustáveis na tela de parâmetros. Já vêm
+ligados: lambda (ideal entre 0,95 e 1,05), óleo (OK de 80 a 120 °C), água (OK de 70 a 100 °C), RPM (OK de 600 a 4500, alerta acima
+de 6000) e bateria (OK de 12,0 a 14,8 V, alerta acima de 15,3 V). Os demais vêm desligados.
 
 ## Como trocar a logo
 ### Pelo celular

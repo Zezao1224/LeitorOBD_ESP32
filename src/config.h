@@ -3,7 +3,8 @@
 #pragma once
 #include <Arduino.h>
 
-// Abaixo de "frio" = FRIO, ate "ok" = OK, ate "atencao" = ATENCAO, acima = ALERTA
+// Abaixo de "frio" = FRIO, ate "ok" = OK, ate "atencao" = ATENCAO, acima = ALERTA.
+// Vale para qualquer dado (no RPM, por exemplo, "frio" e o minimo).
 struct LimitesTemp {
   float frio, ok, atencao;
 };
@@ -36,12 +37,16 @@ static const uint8_t NUM_LUGARES = MEU_COLUNAS * MEU_LINHAS;
 struct Config {
   float lambdaRica  = 0.95f;   // abaixo = RICA
   float lambdaPobre = 1.05f;   // acima = POBRE; entre os dois = IDEAL
-  LimitesTemp oleo = { 80.0f, 120.0f, 135.0f };
-  LimitesTemp agua = { 70.0f, 100.0f, 108.0f };
+  LimitesTemp oleo, agua;      // tambem usados pelo CLASSICO e pelos LOGS
+  LimitesTemp outros[NUM_DADOS];   // os demais dados, na posicao deles em DADOS
+  uint32_t ligados;            // um bit por dado: o quadrado muda de cor?
   uint8_t logoInicial = 0;     // qual logo aparece na abertura
   uint8_t layout = 0;          // qual layout o painel usa
   Peca meus[NUM_MEUS][NUM_LUGARES] = {};
+
+  Config();                    // os limites padrao vem da tabela DADOS
 };
+static_assert(NUM_DADOS <= 32, "os bits de \"ligados\" acabaram");
 
 extern Config config;
 
@@ -51,4 +56,6 @@ bool layoutVazio(uint8_t layout);     // e um dos MEUS e ainda nao tem nada?
 int8_t pecaNoLugar(const Peca* pecas, uint8_t lugar);   // qual peca cobre este lugar, ou -1
 // Cabe uma peca deste tamanho ali? "ignorar" = peca que vai sair do caminho (-1 = nenhuma)
 bool pecaCabe(const Peca* pecas, uint8_t lugar, uint8_t largura, uint8_t altura, int8_t ignorar);
-bool configValida(const Config& c);   // limites na ordem certa e dentro da faixa?
+LimitesTemp* limitesDe(Config& c, uint8_t dado);   // nullptr = LAMBDA, que tem os dele
+bool lambdaValida(const Config& c);                // na ordem certa e dentro da faixa?
+bool limitesValidos(const LimitesTemp& t, uint8_t dado);
