@@ -1,60 +1,157 @@
-# Leitor OBD ESP32: ESP32-2432S028R (Cheap Yellow Display)
+# Leitor OBD ESP32
 
-Painel para sonda lambda, temperatura do óleo e da água, com a biblioteca **TFT_eSPI**
-na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
+Painel de carro com tela de toque: lê os dados do motor por **Bluetooth**, com um adaptador OBD2 (ELM327), e mostra na placa
+**ESP32-2432S028R** (Cheap Yellow Display, tela de 2,8" e 320x240). Os dados foram conferidos em um Honda Fit. A placa **só lê**: não apaga
+nem muda nada no carro.
 
-<img width="1331" height="557" alt="image" src="https://github.com/user-attachments/assets/a1f19d12-bdbb-4f89-9403-d2f855850cf2" />
+<p align="center">
+  <img src="docs/telas/inicio.png" width="400" alt="Menu inicial com sete quadrados: Bluetooth, Simulado, Layout, Ajustes, Config, Logs e Diario">
+  <img src="docs/telas/meu-layout.png" width="400" alt="Painel montado pela pessoa, com graficos de lambda, RPM e velocidade">
+</p>
 
+- 20 dados do carro, com **limites e cores** para cada um
+- Painel pronto ou **montado por você**, arrastando os quadrados, com gráfico dos últimos 2 minutos
+- **Códigos de falha** do carro e avisos guardados na placa
+- Reconecta sozinha ao último adaptador
+- **Sua foto** na abertura, enviada pelo celular
+- Roda também **sem a placa e sem o carro**, no simulador Wokwi
 
+> As imagens das telas foram geradas no computador, com as mesmas fontes, cores e posições do programa. Os valores são exemplos.
 
-<!-- Print do layout: salve como docs/layout.png e troque esta linha por: ![Layout do painel](docs/layout.png) -->
+**Neste arquivo:** [Começar](#começar) · [Telas](#telas) · [Honda Fit](#honda-fit-dados-ao-vivo) · [Simulador](#como-rodar-sem-a-placa-simulador-wokwi) · [Código](#arquivos) · [Problemas comuns](#problemas-comuns)
 
-## O que aparece na tela
-- Abertura: uma logo acende suavemente, fica 1 s e apaga suavemente. Vem com a genérica
-  **OBDSP2**; a sua é escolhida em **CONFIG → LOGO**. Tempos no começo de `src/abertura.cpp`.
-- Conexão (tela inicial): quadrados com ícone para **Bluetooth**, **Simulado**, **Layout** (mostra o atual),
-  **Ajustes** (parâmetros), **Config**, **Logs** (do carro) e **Diario** (da placa). A grade preenche a tela conforme a quantidade de quadrados. Escolha entre **Bluetooth OBD2** (procura aparelhos por perto, pede a senha
-  do adaptador que você tocar e abre o painel com os dados do carro) e
-  **Simulado** (valores de teste). Durante o "Conectando...", **VOLTAR** cancela e mostra a lista de novo. Aparelhos já
-  pareados têm o botão **ESQUECER**, que apaga a senha guardada. O botão **CONEXAO** no topo do painel volta para esta tela.
-  - A placa lembra o último adaptador: ao ligar, abre direto no painel e conecta nele sozinha. Se a conexão cair, tenta de
-    novo até conseguir. **ESQUECER** desfaz isso.
-- Painel, em dois layouts (botão **LAYOUTS** no topo; a escolha fica salva):
-  - **CLASSICO**: lambda em destaque, óleo e água, descritos abaixo
-  - **QUADRADOS**: 20 quadradinhos, um por dado; o que o carro não informa fica cinza, com "nao responde". Cada quadrado muda de cor pelos
-    limites da tela de parâmetros; com o limite desligado, fica neutro
-  - **MEU 1 a MEU 4**: montados pela pessoa. Em **LAYOUTS**, toque em **CRIAR** e arraste os dados da direita para a
-    grade (até 12). Arraste entre os lugares para trocar, ou para fora da grade para tirar. Puxe o canto de baixo,
-    à direita, para mudar o tamanho: quadrado maior que um lugar ganha um gráfico de linha dos últimos 2 minutos.
-    **VOLTAR** salva; **EDITAR** muda o layout atual depois
-- Logs (botão **LOGS** no topo do painel e na tela inicial): os últimos 50 erros e avisos, guardados na placa mesmo desligada.
-  - Erros: códigos de falha do carro (modos 03 e 07 do OBD2), lidos ao conectar e a cada minuto. A placa só lê, nunca apaga
-  - Avisos: água ou óleo em ATENCAO ou ALERTA, e queda da conexão
-  - A placa não tem relógio: "Lig. 12  03:25" é a 12ª ligação que anotou algo, 3 min 25 s depois de ligar
-- Diário da placa (quadrado **DIARIO** na tela inicial): o que aconteceu dentro da placa, para descobrir o motivo de um erro.
-  Mostra Bluetooth (busca, senha, por que não conectou, quedas), conversa com o adaptador, Wi-Fi, memória livre e por que a placa reiniciou.
-  - Verde: informação; amarelo: aviso; vermelho: erro. Textos repetidos viram um só, com a contagem ("x12")
-  - A hora é o tempo desde que a placa ligou; "antes", em cinza, é de antes do último reinício
-  - Guarda 24 informações e 24 avisos ou erros. Os avisos e erros continuam lá com a placa desligada; as informações, só se ela
-    reiniciar sem perder a energia (ao travar, por exemplo). Senhas nunca são anotadas
-  - Os códigos entre parênteses são os do ESP-IDF: `0x104`, por exemplo, está em `esp_bt_defs.h`
-- O layout também é escolhido na tela inicial, no quadrado **LAYOUT**
-- No painel:
-  - **Lambda** em destaque (CLASSICO), com AFR (gasolina, 14,7), estado RICA / IDEAL / POBRE e barra de 0,70 a 1,30
-  - **Óleo** e **Água** em °C, com estado FRIO / OK / ATENCAO / ALERTA e barra
-  - No canto: "SIMULADO" (valores de teste), "AO VIVO" (lendo o carro), "SEM CARRO" (o adaptador responde,
-    mas o carro não: ligue a chave) ou "CONECTANDO" (procurando o último adaptador)
-- Configurações (quadrado **CONFIG** na tela inicial): logo da abertura (OBDSP2 ou MINHA), brilho (10 a 100%), saturação das cores (0 a 200%; 100% é o original) e
-  inverter cores. O efeito aparece na hora e vale no aplicativo todo, também depois de desligar. **PADRAO** volta o brilho e as cores ao original.
-- Parâmetros (quadrado **AJUSTES** na tela inicial): limites dos 20 dados.
-  Fica salvo na memória da placa ao tocar em **VOLTAR**.
-  - Toque em um dado (os ligados têm uma marca verde) para abrir a tela dele: **LIGADO / DESLIGADO**, **MINIMO**, **OK ate** e
-    **ATENCAO ate**. Segurar **-** ou **+** repete. Um valor fora da faixa ou fora de ordem é recusado e fica vermelho
-  - Cores do quadrado: azul abaixo do mínimo (vermelho na bateria e no tanque), verde OK, amarelo ATENCAO, vermelho acima disso (lambda: laranja rica, verde ideal,
-    vermelho pobre)
-  - **DESLIGADO** só deixa o quadrado neutro: o layout CLASSICO e os avisos de LOGS continuam usando os limites de lambda, óleo e água
+## Começar
+1. Instale o [VS Code](https://code.visualstudio.com/), a extensão **PlatformIO IDE** e o [Git](https://git-scm.com/).
+2. Baixe o projeto e abra a pasta `LeitorOBD_ESP32` no VS Code:
+   ```
+   git clone https://github.com/Zezao1224/LeitorOBD_ESP32.git
+   ```
+3. Escolha: [gravar na placa](#como-gravar-platformio-no-vs-code) ou [rodar no simulador](#como-rodar-sem-a-placa-simulador-wokwi).
+
+### Como gravar (PlatformIO no VS Code)
+1. Ligue a placa no USB.
+2. Clique na seta **→ Upload**, na barra azul de baixo.
+   - Se não conectar, segure o botão **BOOT** da placa quando aparecer "Connecting...".
+3. Opcional: abra o **Serial Monitor** (ícone de tomada) para ver as mensagens.
+
+### Primeira conexão com o carro
+1. Encaixe o adaptador no carro e ligue a chave.
+2. Desconecte dele o celular ou o computador: só é possível um aparelho por vez.
+3. Na placa, toque em **BLUETOOTH**, escolha o adaptador e digite a senha (as mais comuns são 1234 e 0000).
+
+A placa lembra o adaptador e a senha. Nas próximas vezes, abre direto no painel e conecta sozinha.
+
+## Telas
+O botão **VOLTAR** fica sempre embaixo, à esquerda. Os ajustes continuam salvos com a placa desligada.
+
+### Menu inicial
+| Quadrado | O que faz |
+|---|---|
+| **BLUETOOTH** | Procura o adaptador e abre o painel com os dados do carro |
+| **SIMULADO** | Abre o painel com valores de teste |
+| **LAYOUT** | Escolhe ou monta o painel; mostra o nome do atual |
+| **AJUSTES** | Limites e cores de cada dado |
+| **CONFIG** | Brilho, cores e logo da abertura |
+| **LOGS** | Erros e avisos **do carro** |
+| **DIARIO** | O que aconteceu **dentro da placa** |
+
+A grade preenche a tela conforme a quantidade de quadrados (até 12).
+
+### Bluetooth
+<img src="docs/telas/bluetooth.png" width="320" align="right" alt="Lista de aparelhos Bluetooth, com o botao ESQUECER no ja pareado">
+
+- **ESQUECER** aparece nos aparelhos já pareados e apaga a senha guardada
+- **VOLTAR**, durante o "Conectando...", cancela e mostra a lista de novo
+- Se a conexão cair, a placa tenta de novo até conseguir
+- Não conectou? O motivo fica anotado no **DIARIO**
+
+<br clear="right">
+
+### Painel
+Em cima ficam os botões **CONEXAO** (volta ao menu), **LAYOUTS** e **LOGS**. No canto, de onde vêm os dados:
+
+| Aviso | Significado |
+|---|---|
+| SIMULADO | Valores de teste |
+| AO VIVO | Lendo o carro |
+| SEM CARRO | O adaptador responde, mas o carro não: ligue a chave |
+| CONECTANDO | Procurando o último adaptador |
+
+| CLASSICO | QUADRADOS |
+|---|---|
+| <img src="docs/telas/classico.png" width="400" alt="Layout CLASSICO: lambda em destaque, oleo e agua"> | <img src="docs/telas/quadrados.png" width="400" alt="Layout QUADRADOS: vinte dados, coloridos conforme os limites"> |
+| Lambda em destaque, com AFR (gasolina, 14,7) e estado RICA / IDEAL / POBRE; óleo e água com FRIO / OK / ATENCAO / ALERTA | Os 20 dados de uma vez. O que o carro não informa fica apagado, com "nao responde" |
+
+### Layouts: monte o seu
+| Escolher | Montar |
+|---|---|
+| <img src="docs/telas/layouts.png" width="400" alt="Tela LAYOUTS, com miniaturas e vagas para criar"> | <img src="docs/telas/editor.png" width="400" alt="Editor de layout: grade na esquerda e lista de dados na direita"> |
+
+Além dos dois prontos, dá para montar quatro (**MEU 1** a **MEU 4**). Toque em **CRIAR** e:
+- **Coloque:** arraste um dado da direita para a grade (até 12)
+- **Troque ou tire:** arraste entre os lugares, ou para fora da grade
+- **Mude o tamanho:** puxe o canto de baixo, à direita. Quadrado maior que um lugar ganha o gráfico dos últimos 2 minutos
+
+**VOLTAR** salva. Depois, **EDITAR** muda o layout atual.
+
+### Ajustes: limites e cores
+| Lista | Um dado |
+|---|---|
+| <img src="docs/telas/ajustes.png" width="400" alt="Tela AJUSTES, com os vinte dados; os ligados tem uma marca verde"> | <img src="docs/telas/limites.png" width="400" alt="Limites do RPM: minimo 600, OK ate 4500, ATENCAO ate 6000"> |
+
+| Valor | Cor do quadrado |
+|---|---|
+| Abaixo do **MINIMO** | Azul (vermelho na bateria e no tanque) |
+| Até **OK ate** | Verde |
+| Até **ATENCAO ate** | Amarelo |
+| Acima disso | Vermelho |
+
+- No lambda: laranja = rica, verde = ideal, vermelho = pobre
+- Segurar **-** ou **+** repete. Um valor fora da faixa ou fora de ordem é recusado e fica vermelho
+- **DESLIGADO** só deixa o quadrado neutro: o CLASSICO e os LOGS continuam usando os limites de lambda, óleo e água
+
+Já vêm ligados (padrões em `src/dados.cpp`; o lambda, em `src/config.h`):
+
+| Dado | OK | Alerta acima de |
+|---|---|---|
+| Lambda | 0,95 a 1,05 | 1,05 (pobre) |
+| Óleo | 80 a 120 °C | 135 °C |
+| Água | 70 a 100 °C | 108 °C |
+| RPM | 600 a 4500 | 6000 |
+| Bateria | 12,0 a 14,8 V | 15,3 V |
+
+São valores pensados para o Honda Fit; confira os do seu carro.
+
+### Config: tela e logo
+| Tela | Logo da abertura |
+|---|---|
+| <img src="docs/telas/config.png" width="400" alt="Tela CONFIG: brilho, saturacao, inverter cores e amostra de cores"> | <img src="docs/telas/logo.png" width="400" alt="Escolha da logo: OBDSP2 ou MINHA, e o botao ENVIAR IMAGEM DO CELULAR"> |
+
+- **BRILHO:** 10 a 100%. **SATURACAO:** 0 a 200% (100% é a cor original). O efeito aparece na hora, no aplicativo todo
+- **PADRAO** volta o brilho e as cores ao original
+
+**Para usar a sua foto na abertura:**
+1. Abra **CONFIG → LOGO → ENVIAR IMAGEM DO CELULAR**.
+2. Aponte a câmera para o QR code e entre no Wi-Fi **LeitorOBD** (é da própria placa, sem internet).
+3. Aponte para o segundo QR code, escolha a foto, ajuste e toque em **Enviar para a placa**.
+
+A página reduz a foto para 320x240 no próprio celular. A placa guarda a imagem (150 KB), reinicia e já mostra ela.
+Depois, dá para alternar entre **OBDSP2** (a padrão) e **MINHA**.
+
+### Logs do carro e Diario da placa
+| LOGS | DIARIO |
+|---|---|
+| <img src="docs/telas/logs.png" width="400" alt="Tela LOGS, com codigos de falha e avisos do carro"> | <img src="docs/telas/diario.png" width="400" alt="Tela DIARIO DA PLACA, com o motivo das falhas de Bluetooth"> |
+| Códigos de falha do carro, água ou óleo em ATENCAO ou ALERTA e queda da conexão | Bluetooth, conversa com o adaptador, Wi-Fi, memória livre e por que a placa reiniciou |
+| Guarda os últimos 50, mesmo desligada | Guarda 24 informações e 24 avisos ou erros. Desligada, ficam só os avisos e erros |
+
+A placa não tem relógio, então a hora é o tempo desde que ela ligou:
+- **LOGS:** "Lig. 12  03:25" é a 12ª ligação que anotou algo, 3 min 25 s depois de ligar. Os códigos (modos 03 e 07 do OBD2) são lidos ao conectar e a cada minuto
+- **DIARIO:** "antes", em cinza, é de antes do último reinício; "x12" é o mesmo texto 12 vezes. Verde é informação, amarelo é aviso e vermelho é erro. Os códigos entre parênteses são os do ESP-IDF (`esp_bt_defs.h`). Senhas nunca são anotadas
 
 ## Honda Fit (dados ao vivo)
+<img src="docs/telas/quadrados-honda-fit.png" width="400" alt="Layout QUADRADOS com os dados que o Honda Fit informa">
+
 | Dado | No painel |
 |---|---|
 | Água | Ao vivo, a cada ~7 s |
@@ -65,59 +162,8 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
 | Óleo | O carro não informa pelo OBD2; o cartão OLEO volta sozinho em carros que informam |
 | Lambda | "--": o carro só tem sondas comuns, que não dão o valor exato |
 
-A senha do adaptador é pedida na primeira conexão (as mais comuns são 1234 e 0000) e depois a placa lembra.
-Só é possível um aparelho por vez: desconecte o celular ou o computador do adaptador antes de usar a placa.
-
-## Arquivos
-| Arquivo | O que faz |
-|---|---|
-| `src/main.cpp` | Liga a tela e chama as outras partes |
-| `src/abertura.cpp` | Animação de abertura |
-| `src/sensores.cpp` | De onde vêm os valores: simulados ou do carro |
-| `src/obd.cpp` | Perguntas ao carro pelo adaptador ELM327 |
-| `src/painel.cpp` | Cabeçalho do painel e layout CLASSICO |
-| `src/quadrados.cpp` | Quadrados e gráficos: layout QUADRADOS e os montados pela pessoa |
-| `src/dados.cpp` | Lista dos dados dos quadrados e histórico dos últimos 2 minutos |
-| `src/editor.cpp` | Editor de layouts: arrastar e soltar |
-| `src/layouts.cpp` | Lista de layouts e tela para escolher; em `layouts.h`, como acrescentar um |
-| `src/conexao.cpp` | Tela de conexão: Bluetooth OBD2 ou simulado |
-| `src/bluetooth.cpp` | Busca, senha e conexão Bluetooth |
-| `src/parametros.cpp` | Tela de parâmetros |
-| `src/ajustes_tela.cpp` | Tela CONFIG: brilho, saturação e inversão das cores |
-| `src/escolha_logo.cpp` | Escolha da logo da abertura |
-| `src/config.h` / `config.cpp` | Valores padrão dos parâmetros e gravação na memória |
-| `src/envio.cpp` | Recebe a imagem da abertura pelo Wi-Fi |
-| `site_upload_foto/` | A página que o celular abre: `index.html`, `estilo.css` e `pagina.js` |
-| `src/imagem.cpp` | Guarda essa imagem na placa |
-| `src/logs.cpp` | Erros e avisos do carro: guarda e mostra |
-| `src/diario.cpp` | Diário da placa: guarda e mostra o que aconteceu dentro dela |
-| `src/toque.cpp` | Leitura do toque (placa real e simulador) |
-| `src/ui.h` | Cores e botão comuns a todas as telas |
-
-Limites padrão (na tabela `DADOS` de `src/dados.cpp`; o lambda em `src/config.h`), ajustáveis na tela de parâmetros. Já vêm
-ligados: lambda (ideal entre 0,95 e 1,05), óleo (OK de 80 a 120 °C), água (OK de 70 a 100 °C), RPM (OK de 600 a 4500, alerta acima
-de 6000) e bateria (OK de 12,0 a 14,8 V, alerta acima de 15,3 V). Os demais vêm desligados.
-
-## Como trocar a logo
-1. Na placa, abra **CONFIG → LOGO → ENVIAR IMAGEM DO CELULAR**.
-2. Aponte a câmera para o QR code e entre no Wi-Fi **LeitorOBD** (é da própria placa, sem internet).
-3. Aponte para o segundo QR code, escolha a foto, ajuste e toque em **Enviar para a placa**.
-
-A página reduz a foto para 320x240 e converte no próprio celular. A placa guarda a imagem (150 KB), reinicia e já
-mostra ela na abertura. Em **CONFIG → LOGO** ela aparece como **MINHA**.
-
-A logo genérica (OBDSP2) vem de `imagens/obdsp2.png`. Para trocar o desenho dela, rode na pasta do projeto e compile de novo
-(na primeira vez, instale o Pillow: `py -m pip install --user pillow`):
-```
-py tools/converter_logo.py imagens/obdsp2.png
-```
-
-## Como gravar (PlatformIO no VS Code)
-1. Abra a pasta `LeitorOBD_ESP32` no VS Code (com a extensão PlatformIO instalada).
-2. Ligue a placa no USB.
-3. Clique na seta **→ Upload**, na barra azul de baixo.
-   - Se não conectar, segure o botão **BOOT** da placa quando aparecer "Connecting...".
-4. Opcional: abra o **Serial Monitor** (ícone de tomada) para ver as mensagens.
+O tempo entre as leituras cresce com a quantidade de dados que o carro informa, porque cada resposta leva cerca de 0,3 s.
+Há uma volta gravada em `logs/honda_fit/`, feita com `tools/gravar_viagem.py` (só no Mac ou no Linux).
 
 ## Como rodar sem a placa (simulador Wokwi)
 O projeto já vem com `diagram.json` (um ESP32 ligado a uma tela ILI9341 com toque, nos mesmos pinos de tela da CYD)
@@ -132,9 +178,51 @@ Depois de cada mudança no código: compile de novo e o simulador recarrega.
 Para testar se os parâmetros ficaram salvos, use o botão vermelho **REINICIAR** do diagrama:
 parar e iniciar o simulador apaga a memória.
 
-Limitações: o Wokwi não simula Bluetooth, então a lista de aparelhos lá é de mentira
-(só o `OBDII` conecta, com a senha 1234, e a água "esquenta" sozinha). Escolher outro aparelho ou errar a senha gera os avisos no **DIARIO**. Por isso o canto do painel mostra "DADOS FALSOS" em vez de "AO VIVO". A placa simulada é um ESP32 comum + tela, sem o LED RGB e o LDR da CYD.
-O chip de toque do simulador é diferente do da placa; o firmware detecta qual dos dois está presente.
+<img src="https://github.com/user-attachments/assets/a1f19d12-bdbb-4f89-9403-d2f855850cf2" width="700" alt="ESP32 e tela no simulador Wokwi">
+
+*Simulador com uma versão antiga do painel.*
+
+O que é diferente no simulador:
+- **Bluetooth:** a lista de aparelhos é de mentira. Só o `OBDII` conecta, com a senha 1234, e a água "esquenta" sozinha. Escolher outro
+  aparelho ou errar a senha gera os avisos no **DIARIO**. O canto do painel mostra "DADOS FALSOS" em vez de "AO VIVO"
+- **Foto do celular:** as telas passam sozinhas e chega uma imagem de teste
+- **Placa:** é um ESP32 comum + tela, sem o LED RGB e o LDR da CYD. O chip de toque também é outro; o firmware detecta qual está presente
+
+## Arquivos
+| Arquivo | O que faz |
+|---|---|
+| `src/main.cpp` | Liga a tela e chama as outras partes |
+| `src/abertura.cpp` | Animação de abertura |
+| `src/sensores.cpp` | De onde vêm os valores: simulados ou do carro |
+| `src/obd.cpp` | Perguntas ao carro pelo adaptador ELM327 |
+| `src/painel.cpp` | Cabeçalho do painel e layout CLASSICO |
+| `src/quadrados.cpp` | Quadrados e gráficos: layout QUADRADOS e os montados pela pessoa |
+| `src/dados.cpp` | Lista dos dados dos quadrados e histórico dos últimos 2 minutos |
+| `src/editor.cpp` | Editor de layouts: arrastar e soltar |
+| `src/layouts.cpp` | Lista de layouts e tela para escolher; em `layouts.h`, como acrescentar um |
+| `src/conexao.cpp` | Menu inicial e telas do Bluetooth |
+| `src/bluetooth.cpp` | Busca, senha e conexão Bluetooth |
+| `src/parametros.cpp` | Tela AJUSTES: limites de cada dado |
+| `src/ajustes_tela.cpp` | Tela CONFIG: brilho, saturação e inversão das cores |
+| `src/escolha_logo.cpp` | Escolha da logo da abertura |
+| `src/config.h` / `config.cpp` | Valores padrão dos parâmetros e gravação na memória |
+| `src/envio.cpp` | Recebe a imagem da abertura pelo Wi-Fi |
+| `site_upload_foto/` | A página que o celular abre: `index.html`, `estilo.css` e `pagina.js` |
+| `src/imagem.cpp` | Guarda essa imagem na placa |
+| `src/logs.cpp` | Erros e avisos do carro: guarda e mostra |
+| `src/diario.cpp` | Diário da placa: guarda e mostra o que aconteceu dentro dela |
+| `src/toque.cpp` | Leitura do toque (placa real e simulador) |
+| `src/icones.cpp` | Ícones do menu |
+| `src/ui.h` | Cores e botão comuns a todas as telas |
+| `tools/` | Converter a logo, juntar o firmware para o simulador e gravar uma viagem |
+
+Para acrescentar um quadrado no menu, basta uma linha na tabela `QUADRADOS`, em `src/conexao.cpp`.
+
+A logo padrão (OBDSP2) vem de `imagens/obdsp2.png`. Para trocar o desenho dela, rode na pasta do projeto e compile de novo
+(na primeira vez, instale o Pillow: `py -m pip install --user pillow`):
+```
+py tools/converter_logo.py imagens/obdsp2.png
+```
 
 ## Como a TFT_eSPI funciona
 - **Configuração** (quais pinos, qual driver): fica em `platformio.ini`, nos `build_flags`.
@@ -153,3 +241,5 @@ O chip de toque do simulador é diferente do da placa; o firmware detecta qual d
 | Cores invertidas | Ligue **INVERTER CORES** em **CONFIG** |
 | Toque fora do lugar | Ajuste os valores `CRU_*` em `src/toque.cpp` |
 | Não grava | Segure BOOT durante o upload; instale o driver CH340 |
+| Bluetooth não conecta | Veja o motivo no **DIARIO**. Desconecte o celular do adaptador e ligue a chave do carro |
+| Tela escura demais | Aumente o **BRILHO** em **CONFIG** |
