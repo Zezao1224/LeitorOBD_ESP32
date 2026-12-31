@@ -14,7 +14,8 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
   **OBDSP2**; a sua é escolhida na tela de parâmetros. Tempos no começo de `src/abertura.cpp`.
 - Conexão (tela inicial): escolha entre **Bluetooth OBD2** (procura aparelhos por perto, pede a senha
   do adaptador que você tocar e abre o painel com os dados do carro) e
-  **Simulado** (valores de teste). O botão **CONEXAO** no topo do painel volta para esta tela.
+  **Simulado** (valores de teste). Durante o "Conectando...", **VOLTAR** cancela e mostra a lista de novo. Aparelhos já
+  pareados têm o botão **ESQUECER**, que apaga a senha guardada. O botão **CONEXAO** no topo do painel volta para esta tela.
 - Painel, em dois layouts (botão **LAYOUTS** no topo; a escolha fica salva):
   - **CLASSICO**: lambda em destaque, óleo e água, descritos abaixo
   - **QUADRADOS**: 20 quadradinhos, um por dado; o que o carro não informa fica cinza, com "nao responde". Lambda, óleo e água mudam de cor pelos
