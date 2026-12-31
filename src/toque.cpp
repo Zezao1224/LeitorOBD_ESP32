@@ -9,6 +9,7 @@
 #include <SPI.h>
 #include <Wire.h>
 #include <XPT2046_Touchscreen.h>
+#include "diario.h"
 #include "toque.h"
 
 // Placa real (CYD)
@@ -43,7 +44,7 @@ void toqueIniciar() {
     xpt.begin(spiToque);
     xpt.setRotation(1);   // mesma rotacao da tela
   }
-  Serial.println(simulador ? "Toque: simulador (FT6206)" : "Toque: placa (XPT2046)");
+  diario(D_INFO, simulador ? "Toque: simulador (FT6206)" : "Toque: placa (XPT2046)");
 
   if (simulador) pinMode(PINO_REINICIAR, INPUT_PULLUP);
 
@@ -84,7 +85,7 @@ static void tarefaToque(void*) {
   while (true) {
     // So no simulador: o EN dele nao funciona, entao o botao REINICIAR faz esse papel
     if (simulador && digitalRead(PINO_REINICIAR) == LOW) {
-      Serial.println("Reiniciando...");
+      diario(D_INFO, "Botao REINICIAR do simulador");
       Serial.flush();
       ESP.restart();
     }
@@ -109,6 +110,7 @@ static void tarefaToque(void*) {
 }
 
 bool toqueNovo(int16_t& x, int16_t& y) {
+  diarioAtualizar();   // aqui porque toda tela passa por esta funcao, sempre na tarefa principal
   Toque t;
   if (!xQueueReceive(fila, &t, 0)) return false;
   // Toque antigo (ex.: dado durante a abertura) nao pode valer na tela seguinte

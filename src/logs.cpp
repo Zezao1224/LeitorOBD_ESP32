@@ -11,6 +11,7 @@
 // e anotou alguma coisa, 3 min e 25 s depois de ligar.
 
 #include <Preferences.h>
+#include "diario.h"
 #include "layouts.h"
 #include "logs.h"
 #include "obd.h"
@@ -65,7 +66,7 @@ static void gravar() {
   mudou = false;
   Preferences p;
   p.begin(PASTA);
-  if (p.putBytes("lista", &logs, sizeof(logs)) != sizeof(logs)) Serial.println("ERRO: nao consegui gravar os logs");
+  if (p.putBytes("lista", &logs, sizeof(logs)) != sizeof(logs)) diario(D_ERRO, "Nao consegui gravar os LOGS do carro");
   p.end();
 }
 

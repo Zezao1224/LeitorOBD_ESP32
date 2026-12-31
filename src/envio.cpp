@@ -16,6 +16,7 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include <qrcode.h>
+#include "diario.h"
 #include "envio.h"
 #include "imagem.h"
 #include "toque.h"
@@ -156,6 +157,8 @@ bool receberImagem() {
   const bool simulador = noSimulador();
   if (simulador) strcpy(senha, "12345678");
   const bool ligou = simulador || ligarWifi();
+  if (ligou) diario(D_INFO, "Wi-Fi ligado, RAM livre %u KB", (unsigned)ESP.getFreeHeap() / 1024);
+  else       diario(D_ERRO, "Wi-Fi nao ligou, RAM livre %u KB", (unsigned)ESP.getFreeHeap() / 1024);
   if (!ligou) mensagem("Wi-Fi falhou", COR_ALERTA);
   BT_VOLTAR.desenhar();
 
@@ -170,6 +173,8 @@ bool receberImagem() {
     const bool celularEntrou = simulador ? millis() - inicio > 4000 : WiFi.softAPgetStationNum() > 0;
     const uint8_t passo = celularEntrou ? 2 : 1;
     if (passo != naTela) {
+      if (passo == 2) diario(D_INFO, "Celular entrou no Wi-Fi");
+      else if (naTela) diario(D_INFO, "Celular saiu do Wi-Fi");
       desenharPasso(passo);
       naTela = passo;
     }
@@ -179,6 +184,8 @@ bool receberImagem() {
     else if (millis() - inicio > 8000) imagemFalsa();
 
     if (!chegou && imagemRecebidos() != antes) {   // parou no meio: a pessoa pode tentar de novo
+      diario(D_AVISO, "Imagem incompleta: chegaram %u de %u KB", (unsigned)imagemRecebidos() / 1024,
+             (unsigned)IMAGEM_BYTES / 1024);
       mensagem("Nao chegou inteira", COR_ALERTA);
       delay(2000);
       tft.fillRect(0, 24, tft.width(), 216, COR_FUNDO);
@@ -188,6 +195,7 @@ bool receberImagem() {
   }
 
   if (chegou) {
+    diario(D_INFO, "Imagem recebida e gravada");
     mensagem("Imagem salva!", COR_OK);
     delay(2000);                      // da tempo de a pagina receber a resposta
   }
