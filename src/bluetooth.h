@@ -13,14 +13,20 @@ struct AparelhoBt {
 static const uint8_t MAX_APARELHOS = 12;
 static const uint8_t MAX_SENHA = 8;      // digitos
 
-enum class ResultadoBt { CONECTADO, SENHA_RECUSADA, FALHOU };
+enum class ResultadoBt { CONECTANDO, CONECTADO, SENHA_RECUSADA, FALHOU };
 
 bool btIniciarBusca();               // liga o Bluetooth e comeca a procurar (~13 s)
 bool btBuscando();
 uint8_t btQuantidade();              // aparelhos achados ate agora
 AparelhoBt btAparelho(uint8_t i);    // copia do aparelho i
 bool btJaPareado(uint8_t i);         // a placa ja sabe a senha deste aparelho?
-ResultadoBt btParear(uint8_t i, const char* senha);   // pareia e conecta; trava ate terminar
+bool btEsquecer(uint8_t i);          // apaga o pareamento; true se apagou mesmo
+
+// Pareia e conecta sem travar a tela: chame btConectar() uma vez e depois
+// btResultado() ate ele deixar de ser CONECTANDO (tambem depois de btCancelar)
+void btConectar(uint8_t i, const char* senha);
+ResultadoBt btResultado();
+void btCancelar();
 
 // Depois de conectado: conversa com o adaptador (usado por obd.cpp)
 bool btConectado();

@@ -7,7 +7,7 @@
 //  | (B)  BLUETOOTH OBD2       |    | OBDII               perto |
 //  |      Adaptador do carro   |    | Celular             medio |  <- tocar pareia
 //  +---------------------------+    | Fone                longe |
-//  | (>)  SIMULADO             |    | ...                       |
+//  | (>)  SIMULADO             |    | Ja pareado     [ESQUECER] |
 //  |      Valores de teste     |    +---------------------------+
 //  +---------------------------+    | VOLTAR | BUSCAR  |  MAIS  |
 //  |        PARAMETROS         |    +---------------------------+
@@ -93,15 +93,19 @@ static void desenharOpcoes() {
 }
 
 // Texto pequeno no canto direito do cabecalho
+static void status(const char* txt, uint16_t cor) {
+  tft.setTextDatum(TR_DATUM);
+  tft.setTextColor(cor, COR_FUNDO);
+  tft.setTextPadding(110);
+  tft.drawString(txt, 312, 4, 2);
+  tft.setTextPadding(0);
+}
+
 static void statusBusca() {
   char txt[24];
   if (btBuscando()) snprintf(txt, sizeof(txt), "Procurando...");
   else              snprintf(txt, sizeof(txt), "%d achado(s)", btQuantidade());
-  tft.setTextDatum(TR_DATUM);
-  tft.setTextColor(btBuscando() ? COR_RICA : COR_OK, COR_FUNDO);
-  tft.setTextPadding(110);
-  tft.drawString(txt, 312, 4, 2);
-  tft.setTextPadding(0);
+  status(txt, btBuscando() ? COR_RICA : COR_OK);
 }
 
 // Nome do aparelho, ou o endereco se ele nao disse o nome
@@ -113,6 +117,11 @@ static void nomeOuEndereco(const AparelhoBt& a, char* txt, size_t tamanho) {
 
 static Botao linhaAparelho(uint8_t linha) {
   return { 4, (int16_t)(28 + linha * 40), 312, 36, "" };
+}
+
+// Na direita da linha, so nos aparelhos ja pareados
+static Botao botaoEsquecer(uint8_t linha, const char* texto = "ESQUECER") {
+  return { 220, (int16_t)(28 + linha * 40), 96, 36, texto };
 }
 
 static void desenharLista(uint8_t pagina) {
@@ -130,6 +139,10 @@ static void desenharLista(uint8_t pagina) {
     tft.setTextDatum(ML_DATUM);
     tft.setTextColor(TFT_WHITE, COR_CARTAO);
     tft.drawString(txt, b.x + 12, b.y + b.h / 2, 2);
+    if (btJaPareado(i)) {
+      botaoEsquecer(linha).desenhar();
+      continue;
+    }
     tft.setTextDatum(MR_DATUM);
     tft.setTextColor(COR_ROTULO, COR_CARTAO);
     tft.drawString(a.sinal > -60 ? "perto" : a.sinal > -75 ? "medio" : "longe", b.x + b.w - 12, b.y + b.h / 2, 2);
@@ -207,6 +220,24 @@ static bool telaSenha(const char* nome, bool recusada, char (&senha)[MAX_SENHA +
   }
 }
 
+// Conecta mostrando o andamento. Devolve false se a pessoa tocou em VOLTAR.
+static bool telaConectando(uint8_t i, const char* nome, const char* senha, ResultadoBt& resultado) {
+  mensagem(nome, "Conectando...", COR_RICA, "Pode levar alguns segundos");
+  BOTAO_VOLTAR.desenhar();
+  btConectar(i, senha);
+
+  bool cancelou = false;
+  while ((resultado = btResultado()) == ResultadoBt::CONECTANDO) {
+    delay(10);
+    int16_t x, y;
+    if (!toqueNovo(x, y) || cancelou || !BOTAO_VOLTAR.contem(x, y)) continue;
+    cancelou = true;
+    btCancelar();            // o ESP32 leva um instante para largar o aparelho
+    mensagem(nome, "Cancelando...", COR_RICA, "Pode levar alguns segundos");
+  }
+  return !cancelou;
+}
+
 // Conecta ao aparelho tocado, pedindo a senha se a placa ainda nao a conhece.
 // Devolve true se conectou.
 static bool telaParear(uint8_t i) {
@@ -217,8 +248,8 @@ static bool telaParear(uint8_t i) {
   while (true) {
     if (pedirSenha && !telaSenha(nome, recusada, senha)) return false;
 
-    mensagem(nome, "Conectando...", COR_RICA, "Pode levar alguns segundos");
-    const ResultadoBt resultado = btParear(i, senha);
+    ResultadoBt resultado;
+    if (!telaConectando(i, nome, senha, resultado)) return false;
     if (resultado == ResultadoBt::CONECTADO) return true;
     if (resultado == ResultadoBt::FALHOU) break;
     recusada = pedirSenha;     // senha guardada que deixou de valer: so pede de novo
@@ -284,6 +315,13 @@ static bool telaBluetooth() {
       for (uint8_t linha = 0; linha < POR_PAGINA; linha++) {
         const uint8_t i = pagina * POR_PAGINA + linha;
         if (i < btQuantidade() && linhaAparelho(linha).contem(x, y)) {
+          if (botaoEsquecer(linha).contem(x, y) && btJaPareado(i)) {
+            botaoEsquecer(linha, "...").desenhar();
+            const bool esqueceu = btEsquecer(i);
+            desenharLista(pagina);
+            if (!esqueceu) status("Nao esqueceu", COR_ALERTA);
+            break;
+          }
           if (telaParear(i)) return true;
           buscarDeNovo = true;
           break;

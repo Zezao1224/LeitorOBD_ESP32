@@ -10,14 +10,24 @@
 #include "toque.h"
 
 static const uint8_t DURACAO_BUSCA = 10;               // x 1,28 s
+static const uint32_t LIMITE_CONEXAO_MS = 20000;       // depois disso, desliga o Bluetooth
 
 static BluetoothSerial bt;
 static AparelhoBt lista[MAX_APARELHOS];
 static volatile uint8_t quantidade = 0;
 static volatile bool buscando = false;
 static volatile bool senhaRecusada = false;
+static volatile bool esquecendo = false;
 static char senha[MAX_SENHA + 1] = "";   // a que a pessoa digitou
 static portMUX_TYPE trava = portMUX_INITIALIZER_UNLOCKED;   // a lista e usada por duas tarefas
+
+// Conexao em andamento. bt.connect() trava, entao roda em uma tarefa so dela.
+static TaskHandle_t tarefa = nullptr;
+static uint8_t alvo[6];                  // endereco do aparelho
+static uint32_t inicioConexao = 0;
+static volatile bool tentando = false;   // o ESP32 ainda esta mexendo com o aparelho
+static volatile bool terminou = false;   // bt.connect() ja voltou
+static volatile bool cancelado = false;
 
 // ---------------------------------------------------------------------------
 // Simulador: aparelhos de mentira, um a cada 0,7 s
@@ -35,6 +45,10 @@ static uint32_t inicioFalso = 0;
 static uint8_t falsosAchados() {
   return min<uint32_t>((millis() - inicioFalso) / 700, NUM_FALSOS);
 }
+
+// So o "OBDII" (o primeiro) conecta, com a senha 1234; depois fica pareado
+static uint8_t falsoAlvo = 0;
+static bool falsoPareado = false;
 
 // Adaptador de mentira: a agua esquenta 1 C por segundo, de 25 ate 90, e o motor
 // acelera e alivia a cada ~12 s. Sem oleo, como no Honda Fit.
@@ -142,9 +156,40 @@ static void aoAvisar(esp_bt_gap_cb_event_t evento, esp_bt_gap_cb_param_t* p) {
     case ESP_BT_GAP_AUTH_CMPL_EVT:
       senhaRecusada = (p->auth_cmpl.stat != ESP_BT_STATUS_SUCCESS);
       break;
+    case ESP_BT_GAP_REMOVE_BOND_DEV_COMPLETE_EVT:
+      esquecendo = false;
+      break;
     default:
       break;
   }
+}
+
+// Avisos da conexao; a BluetoothSerial trata cada um antes de nos.
+// Servem para saber quando a tentativa acabou de verdade.
+static void aoAvisarConexao(esp_spp_cb_event_t evento, esp_spp_cb_param_t* p) {
+  switch (evento) {
+    case ESP_SPP_DISCOVERY_COMP_EVT:   // se achou o servico, a biblioteca ja pediu a conexao
+      if (p->disc_comp.status != ESP_SPP_SUCCESS || bt.isClosed()) tentando = false;
+      break;
+    case ESP_SPP_CL_INIT_EVT:
+      if (p->cl_init.status != ESP_SPP_SUCCESS) tentando = false;
+      break;
+    case ESP_SPP_OPEN_EVT:
+      if (cancelado) esp_spp_disconnect(p->open.handle);   // acaba no CLOSE_EVT
+      else tentando = false;
+      break;
+    case ESP_SPP_CLOSE_EVT:
+      tentando = false;
+      break;
+    default:
+      break;
+  }
+}
+
+static void tarefaConectar(void*) {
+  bt.connect(alvo);
+  terminou = true;
+  vTaskSuspend(nullptr);   // quem apaga a tarefa e btResultado()
 }
 
 static bool ligar() {
@@ -152,6 +197,7 @@ static bool ligar() {
   if (!bt.begin("Leitor OBD", true)) return false;   // true = nos procuramos o outro
 
   esp_bt_gap_register_callback(aoAvisar);
+  bt.register_callback(aoAvisarConexao);
   // Sem teclado: os aparelhos novos pareiam sem pedir numero
   esp_bt_io_cap_t semTeclado = ESP_BT_IO_CAP_NONE;
   esp_bt_gap_set_security_param(ESP_BT_SP_IOCAP_MODE, &semTeclado, sizeof(uint8_t));
@@ -204,7 +250,7 @@ AparelhoBt btAparelho(uint8_t i) {
 
 // Aparelhos ja pareados ficam guardados na memoria da placa
 bool btJaPareado(uint8_t i) {
-  if (noSimulador()) return false;
+  if (noSimulador()) return i == 0 && falsoPareado;
   const AparelhoBt a = btAparelho(i);
   esp_bd_addr_t pareados[MAX_APARELHOS];
   int n = MAX_APARELHOS;
@@ -215,21 +261,75 @@ bool btJaPareado(uint8_t i) {
   return false;
 }
 
-ResultadoBt btParear(uint8_t i, const char* senhaDigitada) {
-  AparelhoBt a = btAparelho(i);
+bool btEsquecer(uint8_t i) {
   if (noSimulador()) {
-    delay(2000);
-    if (i != 0) return ResultadoBt::FALHOU;   // so o "OBDII" aceita, com a senha 1234
-    falsoConectado = (strcmp(senhaDigitada, "1234") == 0);
-    return falsoConectado ? ResultadoBt::CONECTADO : ResultadoBt::SENHA_RECUSADA;
+    falsoPareado = false;
+    return true;
+  }
+  AparelhoBt a = btAparelho(i);
+  esquecendo = true;
+  if (esp_bt_gap_remove_bond_device(a.endereco) != ESP_OK) return false;
+  const uint32_t inicio = millis();
+  while (esquecendo && millis() - inicio < 3000) delay(10);
+  return !btJaPareado(i);   // vale o que ficou guardado, nao o que foi pedido
+}
+
+void btConectar(uint8_t i, const char* senhaDigitada) {
+  strlcpy(senha, senhaDigitada, sizeof(senha));
+  cancelado = false;
+  if (noSimulador()) {
+    falsoAlvo = i;
+    inicioConexao = millis();
+    return;
   }
 
   pararBusca();   // o ESP32 nao conecta enquanto procura
-  strlcpy(senha, senhaDigitada, sizeof(senha));
+  const AparelhoBt a = btAparelho(i);
+  memcpy(alvo, a.endereco, sizeof(alvo));
   senhaRecusada = false;
-  if (bt.connect(a.endereco)) return ResultadoBt::CONECTADO;
+  terminou = false;
+  tentando = true;
+  inicioConexao = millis();
+  if (xTaskCreate(tarefaConectar, "conectar", 4096, nullptr, 1, &tarefa) != pdPASS) {
+    tarefa = nullptr;        // faltou memoria
+    tentando = false;
+    terminou = true;
+  }
+}
+
+void btCancelar() {
+  cancelado = true;
+}
+
+ResultadoBt btResultado() {
+  const uint32_t passou = millis() - inicioConexao;
+  if (noSimulador()) {
+    if (passou < 2000) return ResultadoBt::CONECTANDO;
+    if (cancelado || falsoAlvo != 0) return ResultadoBt::FALHOU;
+    if (!falsoPareado && strcmp(senha, "1234") != 0) return ResultadoBt::SENHA_RECUSADA;
+    falsoPareado = falsoConectado = true;
+    return ResultadoBt::CONECTADO;
+  }
+
+  if (!terminou) {
+    // A tentativa ja acabou mas bt.connect() segue esperando (ate 10 s): acorda ele
+    if (!tentando) xTaskAbortDelay(tarefa);
+    return ResultadoBt::CONECTANDO;
+  }
+  if (tentando) {            // bt.connect() desistiu antes do ESP32
+    cancelado = true;        // se ainda conectar, aoAvisarConexao() derruba
+    if (passou < LIMITE_CONEXAO_MS) return ResultadoBt::CONECTANDO;
+  }
+
+  if (tarefa) vTaskDelete(tarefa);   // ja parada, sem segurar nada
+  tarefa = nullptr;
+  if (tentando) {            // nao acabou nunca: a proxima busca liga tudo de novo
+    btDesligar();
+    return ResultadoBt::FALHOU;
+  }
+  if (bt.connected()) return ResultadoBt::CONECTADO;
   if (!senhaRecusada) return ResultadoBt::FALHOU;
-  esp_bt_gap_remove_bond_device(a.endereco);   // esquece a senha antiga, se havia
+  esp_bt_gap_remove_bond_device(alvo);   // esquece a senha antiga, se havia
   return ResultadoBt::SENHA_RECUSADA;
 }
 
@@ -252,6 +352,7 @@ void btDesligar() {
   if (noSimulador() || !btStarted()) return;
   pararBusca();
   bt.end();
+  tentando = false;
   buscando = false;
   quantidade = 0;
 }
