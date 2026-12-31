@@ -1,99 +1,189 @@
-// Layout QUADRADOS: um quadradinho para cada dado que sabemos pedir ao carro
+// Quadrados: um para cada dado. Servem para dois tipos de layout:
 //
-//  +--------+--------+--------+--------+--------+
-//  | LAMBDA |  OLEO  |  AGUA  |   AR   |  RPM   |
-//  |  1.00  | ------ |   90   |   35   |  2100  |   5 x 4
-//  |        | nao    |   C    |   C    |        |
-//  |        |responde|        |        |        |
-//  +--------+--------+--------+--------+--------+
+//   QUADRADOS: todos os dados, 5 x 4         MEU 1...: a pessoa escolhe os dados, os
+//  +------+------+------+------+------+       lugares e os tamanhos (editor.cpp), 4 x 3
+//  |LAMBDA| OLEO | AGUA |  AR  | RPM  |     +-------+-------+-------+-------+
+//  | 1.00 | ---- |  90  |  35  | 2100 |     | AGUA  |   grafico             |
+//  |      | nao  |  C   |  C   |      |     |  90   |  ~~~/\__/~~           |
+//  |      | resp.|      |      |      |     +-------+-------+-------+-------+
+//  +------+------+------+------+------+     | RPM   |       | AR    |       |
 //
 // O fundo do quadrado tem a cor do estado; sem limites, fica neutro.
 // O que o carro nao informa fica apagado, com um risco e "nao responde".
+// Quadrado que ocupa mais de um lugar ganha o grafico dos ultimos 2 minutos.
 
 #include <Arduino.h>
+#include "dados.h"
 #include "layouts.h"
 #include "ui.h"
 
-struct Dado {
-  const char* nome;            // ate uns 6 caracteres: precisa caber em 55 pixels na fonte 2
-  const char* unidade;
-  float Leituras::*campo;
-  uint8_t casas;               // casas decimais
-  const LimitesTemp* limites;  // nullptr = sem limites (o lambda tem os dele)
-};
-
-static const Dado DADOS[] = {
-  { "LAMBDA",  "",      &Leituras::lambda,     2, nullptr },
-  { "OLEO",    "C",     &Leituras::oleoC,      0, &config.oleo },
-  { "AGUA",    "C",     &Leituras::aguaC,      0, &config.agua },
-  { "AR",      "C",     &Leituras::arC,        0, nullptr },
-  { "RPM",     "",      &Leituras::rotacao,    0, nullptr },
-  { "VELOC.",  "km/h",  &Leituras::velocidade, 0, nullptr },
-  { "CARGA",   "%",     &Leituras::carga,      0, nullptr },
-  { "BORBOL.", "%",     &Leituras::borboleta,  0, nullptr },
-  { "COLET.",  "kPa",   &Leituras::coletor,    0, nullptr },
-  { "AVANCO",  "graus", &Leituras::avanco,     0, nullptr },
-  { "SONDA",   "V",     &Leituras::sondaV,     2, nullptr },
-  { "BATERIA", "V",     &Leituras::tensao,     1, nullptr },
-  { "CORR.C",  "%",     &Leituras::correcaoCurta, 0, nullptr },
-  { "CORR.L",  "%",     &Leituras::correcaoLonga, 0, nullptr },
-  { "TANQUE",  "%",     &Leituras::tanque,     0, nullptr },
-  { "L.ALVO",  "",      &Leituras::lambdaAlvo, 2, nullptr },
-  { "FORA",    "C",     &Leituras::foraC,      0, nullptr },
-  { "CATAL.",  "C",     &Leituras::catalisadorC, 0, nullptr },
-  { "PEDAL",   "%",     &Leituras::pedal,      0, nullptr },
-  { "GASTO",   "L/h",   &Leituras::consumo,    1, nullptr },
-};
-static const uint8_t NUM_DADOS = sizeof(DADOS) / sizeof(DADOS[0]);
-
 // Grade abaixo do cabecalho
-static const uint8_t COLUNAS = 5;
-static const int16_t X0 = 4, Y0 = 28, LARGURA = 59, ALTURA = 49, VAO = 4;
-static_assert(NUM_DADOS <= COLUNAS * 4, "a grade so tem lugar para 20 quadrados");
+struct Grade { uint8_t colunas; int16_t largura, altura; };
+static const Grade GRADE_TODOS = { 5, 59, 49 };
+static const Grade GRADE_MEU   = { MEU_COLUNAS, 75, 66 };
+static const int16_t X0 = 4, Y0 = 28, VAO = 4;
+static_assert(NUM_DADOS <= 20 && NUM_LUGARES <= 12, "nao cabe na grade");
 
-static const uint16_t COR_APAGADO = 0x630C;       // cinza escuro
 static const uint32_t ESPERA_MS = 30000;          // ate la, o dado ainda pode chegar
 
-static TFT_eSprite spr = TFT_eSprite(&tft);       // um quadrado, usada para todos
-static uint32_t inicio = 0;
+// A sprite tem 16 cores: usa o numero da cor nesta paleta. Gasta 1/4 da memoria
+// (o maior quadrado possivel, a tela toda, ocupa 32 KB) e as cores saem exatas.
+enum { P_FUNDO, P_CARTAO, P_BORDA, P_ROTULO, P_BRANCO, P_APAGADO, P_ESTADO };
+static const uint16_t PALETA[] = { COR_FUNDO, COR_CARTAO, COR_BORDA, COR_ROTULO, TFT_WHITE, 0x630C, COR_OK };
 
-// O que esta na tela
+static TFT_eSprite spr = TFT_eSprite(&tft);       // do tamanho do maior quadrado, usada para todos
+static uint32_t inicio = 0;
+static Grade grade = GRADE_TODOS;
+static Peca pecas[NUM_DADOS];                     // o que ha em cada lugar da grade
+
+// O que esta na tela, em cada lugar
 static char     textoNaTela[NUM_DADOS][8];        // "" = desenhar de novo
 static uint16_t corNaTela[NUM_DADOS];
+static uint32_t versaoNaTela[NUM_DADOS];          // do historico, nos que tem grafico
 
-// texto "x" = nao responde
-static void desenharQuadrado(uint8_t i, const char* texto, uint16_t cor) {
-  const Dado& d = DADOS[i];
-  const bool naoResponde = (texto[0] == 'x');
-  const bool neutro = (cor == COR_ROTULO);
-  const int16_t meio = LARGURA / 2;
+static int16_t larguraDe(const Peca& p) { return p.largura * (grade.largura + VAO) - VAO; }
+static int16_t alturaDe(const Peca& p)  { return p.altura * (grade.altura + VAO) - VAO; }
+static bool    temGrafico(const Peca& p) { return p.largura * p.altura > 1; }
 
-  spr.fillSprite(COR_FUNDO);
-  if (!naoResponde) spr.fillRoundRect(0, 0, LARGURA, ALTURA, 6, neutro ? COR_CARTAO : cor);
-  spr.drawRoundRect(0, 0, LARGURA, ALTURA, 6, COR_BORDA);
+// ---------------------------------------------------------------------------
+// Grafico de linha. A escala se ajusta ao menor e ao maior valor do periodo.
+// ---------------------------------------------------------------------------
+static void desenharGrafico(uint8_t dado, int16_t x, int16_t y, int16_t w, int16_t h, uint8_t cor) {
+  spr.fillRoundRect(x, y, w, h, 4, P_FUNDO);
 
-  spr.setTextDatum(TC_DATUM);
-  spr.setTextColor(naoResponde ? COR_APAGADO : neutro ? COR_ROTULO : TFT_BLACK);
-  spr.drawString(d.nome, meio, 1, 2);
-  if (naoResponde) {
-    spr.drawFastHLine(meio - 14, 21, 28, COR_APAGADO);
-    spr.drawString("nao", meio, 26, 1);
-    spr.drawString("responde", meio, 36, 1);
-  } else {
-    spr.drawString(d.unidade, meio, 39, 1);
-    if (neutro) spr.setTextColor(TFT_WHITE);
-    spr.setTextDatum(MC_DATUM);
-    spr.drawString(texto, meio, 28, 4);
+  int32_t menor = INT32_MAX, maior = INT32_MIN;
+  for (uint8_t i = 0; i < PONTOS; i++) {
+    const int16_t p = historicoPonto(dado, i);
+    if (p == SEM_PONTO) continue;
+    menor = min<int32_t>(menor, p);
+    maior = max<int32_t>(maior, p);
   }
-  spr.pushSprite(X0 + (i % COLUNAS) * (LARGURA + VAO), Y0 + (i / COLUNAS) * (ALTURA + VAO));
+  if (menor > maior) return;       // ainda sem historico
+
+  // Valor quase parado: abre a escala, para o ruido nao virar uma montanha
+  const int32_t minimo = max<int32_t>(10, abs(maior) / 10);
+  if (maior - menor < minimo) {
+    menor = (maior + menor - minimo) / 2;
+    maior = menor + minimo;
+  }
+
+  // Os numeros da escala ficam em cima e embaixo; a linha, entre eles
+  const uint8_t casas = DADOS[dado].casas;
+  const float divisor = casas == 0 ? 1 : casas == 1 ? 10 : 100;
+  char txt[10];
+  spr.setTextColor(P_ROTULO);
+  spr.setTextDatum(TL_DATUM);
+  snprintf(txt, sizeof(txt), "%.*f", casas, maior / divisor);
+  spr.drawString(txt, x + 3, y + 2, 1);
+  snprintf(txt, sizeof(txt), "%.*f", casas, menor / divisor);
+  spr.drawString(txt, x + 3, y + h - 9, 1);
+  spr.setTextDatum(TR_DATUM);
+  spr.drawString("2 min", x + w - 2, y + h - 9, 1);
+
+  const int16_t topo = y + 12, base = y + h - 13;
+  int16_t xAntes = 0, yAntes = 0;
+  bool ligar = false;              // segundo sem dado: a linha quebra ali
+  for (uint8_t i = 0; i < PONTOS; i++) {
+    const int16_t p = historicoPonto(dado, i);
+    if (p == SEM_PONTO) { ligar = false; continue; }
+    const int16_t px = x + 3 + (int32_t)(w - 7) * i / (PONTOS - 1);
+    const int16_t py = base - (p - menor) * (base - topo) / (maior - menor);
+    if (!ligar) { xAntes = px; yAntes = py; }
+    spr.drawLine(xAntes, yAntes, px, py, cor);
+    spr.drawLine(xAntes, yAntes + 1, px, py + 1, cor);   // 2 pixels de espessura
+    xAntes = px;
+    yAntes = py;
+    ligar = true;
+  }
 }
 
 // ---------------------------------------------------------------------------
-void quadradosIniciar() {
+// texto "x" = nao responde
+static void desenharQuadrado(uint8_t lugar, const char* texto, uint16_t cor) {
+  const Peca& p = pecas[lugar];
+  const Dado& d = DADOS[p.dado - 1];
+  const bool naoResponde = (texto[0] == 'x');
+  const bool neutro = (cor == COR_ROTULO);
+  const int16_t w = larguraDe(p), h = alturaDe(p);
+  const bool folgado = (grade.altura > 60);              // unidade em letra maior
+  const bool grande = (p.largura > 1 && p.altura > 1);   // numero gigante em cima do grafico
+
+  spr.setPaletteColor(P_ESTADO, cor);
+  spr.fillSprite(P_FUNDO);
+  if (!naoResponde) spr.fillRoundRect(0, 0, w, h, 6, neutro ? P_CARTAO : P_ESTADO);
+  spr.drawRoundRect(0, 0, w, h, 6, P_BORDA);
+
+  // Nome e valor: no quadrado todo, na esquerda do deitado ou no alto do em pe
+  const int16_t meio = (naoResponde || p.altura > 1 ? w : grade.largura) / 2;
+  const uint8_t corNome = naoResponde ? P_APAGADO : neutro ? P_ROTULO : P_FUNDO;
+  const uint8_t corValor = neutro ? P_BRANCO : P_FUNDO;
+  spr.setTextColor(corNome);
+  if (naoResponde) {
+    spr.setTextDatum(TC_DATUM);
+    spr.drawString(d.nome, meio, folgado ? 4 : 1, 2);
+    spr.drawFastHLine(meio - 14, h - 28, 28, P_APAGADO);
+    spr.drawString("nao", meio, h - 23, 1);
+    spr.drawString("responde", meio, h - 13, 1);
+  } else if (grande) {
+    spr.setTextDatum(TL_DATUM);
+    spr.drawString(d.nome, 10, 4, 2);
+    spr.setTextDatum(TR_DATUM);
+    spr.drawString(d.unidade, w - 10, 4, 2);
+    spr.setTextColor(corValor);
+    spr.setTextDatum(TC_DATUM);
+    spr.drawString(texto, meio, 22, 7);
+  } else {
+    spr.setTextDatum(TC_DATUM);
+    spr.drawString(d.nome, meio, folgado ? 4 : 1, 2);
+    spr.drawString(d.unidade, meio, folgado ? 48 : 39, folgado ? 2 : 1);
+    spr.setTextColor(corValor);
+    spr.setTextDatum(MC_DATUM);
+    spr.drawString(texto, meio, folgado ? 34 : 28, 4);
+  }
+
+  if (temGrafico(p) && !naoResponde) {
+    const uint8_t linha = neutro ? P_BRANCO : P_ESTADO;
+    if (p.altura == 1) desenharGrafico(p.dado - 1, grade.largura, 5, w - grade.largura - 5, h - 10, linha);
+    else {
+      const int16_t y = grande ? 76 : 66;
+      desenharGrafico(p.dado - 1, 5, y, w - 10, h - y - 5, linha);
+    }
+  }
+
+  // Envia so o pedaco usado da sprite
+  tft.setViewport(X0 + (lugar % grade.colunas) * (grade.largura + VAO),
+                  Y0 + (lugar / grade.colunas) * (grade.altura + VAO), w, h);
+  spr.pushSprite(0, 0);
+  tft.resetViewport();
+}
+
+// ---------------------------------------------------------------------------
+static void iniciar(const Grade& g) {
+  grade = g;
   inicio = millis();
   memset(textoNaTela, 0, sizeof(textoNaTela));
-  if (!spr.createSprite(LARGURA, ALTURA)) Serial.println("ERRO: sem RAM para os quadrados");   // ~6 KB
+
+  int16_t w = 0, h = 0;
+  for (const Peca& p : pecas) {
+    if (!p.dado) continue;
+    w = max(w, larguraDe(p));
+    h = max(h, alturaDe(p));
+  }
+  spr.setColorDepth(4);
+  if (spr.createSprite((w + 1) & ~1, h)) spr.createPalette(PALETA, sizeof(PALETA) / sizeof(PALETA[0]));
+  else Serial.println("ERRO: sem RAM para os quadrados");
   Serial.printf("Quadrados, RAM livre: %u\n", ESP.getFreeHeap());
+}
+
+void quadradosIniciar() {
+  for (uint8_t i = 0; i < NUM_DADOS; i++) pecas[i] = { (uint8_t)(i + 1), 1, 1 };   // todos, na ordem da tabela
+  iniciar(GRADE_TODOS);
+}
+
+void meuIniciar() {
+  memset(pecas, 0, sizeof(pecas));
+  memcpy(pecas, config.meus[config.layout - NUM_PRONTOS], sizeof(config.meus[0]));
+  iniciar(GRADE_MEU);
 }
 
 void quadradosEncerrar() {
@@ -103,7 +193,8 @@ void quadradosEncerrar() {
 void quadradosAtualizar(const Leituras& l) {
   if (!spr.created()) return;
   for (uint8_t i = 0; i < NUM_DADOS; i++) {
-    const Dado& d = DADOS[i];
+    if (!pecas[i].dado) continue;
+    const Dado& d = DADOS[pecas[i].dado - 1];
     const float v = l.*d.campo;
 
     char texto[8];
@@ -111,12 +202,14 @@ void quadradosAtualizar(const Leituras& l) {
     else if (d.casas == 0) snprintf(texto, sizeof(texto), "%d", (int)lroundf(v));   // "%.0f" mostraria "-0"
     else                   snprintf(texto, sizeof(texto), "%.*f", d.casas, v);
     const uint16_t cor = (d.campo == &Leituras::lambda) ? estadoLambda(v).cor : estadoTemp(d.limites, v).cor;
+    const uint32_t versao = temGrafico(pecas[i]) ? historicoVersao() : 0;
 
     // So redesenha o que mudou
-    if (strcmp(texto, textoNaTela[i]) != 0 || cor != corNaTela[i]) {
+    if (strcmp(texto, textoNaTela[i]) != 0 || cor != corNaTela[i] || versao != versaoNaTela[i]) {
       desenharQuadrado(i, texto, cor);
       strcpy(textoNaTela[i], texto);
       corNaTela[i] = cor;
+      versaoNaTela[i] = versao;
     }
   }
 }

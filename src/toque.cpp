@@ -28,6 +28,8 @@ static bool simulador = false;
 struct Toque { int16_t x, y; uint32_t quando; };
 static QueueHandle_t fila;                  // guarda so o ultimo toque
 static const uint32_t VALIDADE_MS = 300;    // toque mais velho que isso e ignorado
+static volatile uint32_t dedo = 0;          // x e y juntos, para nunca ler um novo e outro velho
+static volatile bool encostado = false;
 static void tarefaToque(void*);
 
 void toqueIniciar() {
@@ -77,7 +79,6 @@ static bool lerPlaca(int16_t& x, int16_t& y) {
 
 // Fica para sempre olhando a tela, a cada 5 ms
 static void tarefaToque(void*) {
-  bool encostado = false;
   uint32_t ultimoContato = 0;
 
   while (true) {
@@ -91,9 +92,12 @@ static void tarefaToque(void*) {
     int16_t x, y;
     if (simulador ? lerSimulador(x, y) : lerPlaca(x, y)) {
       ultimoContato = millis();
+      x = constrain(x, 0, 319);
+      y = constrain(y, 0, 239);
+      dedo = ((uint32_t)x << 16) | (uint32_t)y;
       if (!encostado) {            // segurar o dedo nao repete o toque
         encostado = true;
-        const Toque t = { (int16_t)constrain(x, 0, 319), (int16_t)constrain(y, 0, 239), millis() };
+        const Toque t = { x, y, millis() };
         Serial.printf("Toque em x=%d y=%d\n", t.x, t.y);
         xQueueOverwrite(fila, &t);
       }
@@ -111,5 +115,13 @@ bool toqueNovo(int16_t& x, int16_t& y) {
   if (millis() - t.quando > VALIDADE_MS) return false;
   x = t.x;
   y = t.y;
+  return true;
+}
+
+bool toqueSegurando(int16_t& x, int16_t& y) {
+  if (!encostado) return false;
+  const uint32_t d = dedo;
+  x = d >> 16;
+  y = d & 0xFFFF;
   return true;
 }

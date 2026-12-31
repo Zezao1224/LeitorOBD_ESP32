@@ -22,6 +22,7 @@
 #include <Arduino.h>
 #include "painel.h"
 #include "config.h"   // limites de lambda e temperatura
+#include "dados.h"
 #include "layouts.h"
 #include "ui.h"
 
@@ -219,6 +220,7 @@ void painelAtualizar(const Leituras& l) {
   tft.drawString(l.aviso, tft.width() - 8, 4, 2);
   tft.setTextPadding(0);
 
+  historicoGuardar(l);   // em qualquer layout, para o grafico ja nascer cheio
   LAYOUTS[config.layout].atualizar(l);
 }
 
