@@ -12,8 +12,10 @@ struct LimitesTemp {
 static const float OLEO_MAXIMO = 150.0f;
 static const float AGUA_MAXIMO = 130.0f;
 
-// Logos da abertura: 0 = generica (OBDSP2), 1 e 2 = logos da pessoa
-static const uint8_t NUM_LOGOS = 3;
+// Logos da abertura: 0 = generica (OBDSP2), 1 e 2 = compiladas no programa,
+// 3 = a que a pessoa mandou pelo celular (imagem.cpp)
+static const uint8_t LOGO_CELULAR = 3;
+static const uint8_t NUM_LOGOS = 4;
 
 // Layouts do painel, na ordem da tabela em layouts.cpp:
 // 0 = classico, 1 = quadrados, 2 em diante = os que a pessoa monta (MEU 1, MEU 2...)
