@@ -8,6 +8,7 @@
 #include <Preferences.h>
 #include <esp_gap_bt_api.h>
 #include "bluetooth.h"
+#include "diario.h"
 #include "toque.h"
 
 static const uint8_t DURACAO_BUSCA = 10;               // x 1,28 s
@@ -35,6 +36,61 @@ static const char* PASTA = "bluetooth";  // na memoria da placa
 static const uint32_t PAUSA_RECONEXAO_MS = 3000;
 static uint8_t guardado[6] = {};
 static bool reconectando = false;        // tentativa sozinha, sem a pessoa pedir
+
+// ---------------------------------------------------------------------------
+// Textos para o diario
+// ---------------------------------------------------------------------------
+static char nomeAlvo[25] = "";           // o aparelho da conexao em andamento
+
+static unsigned ramLivreKB() { return ESP.getFreeHeap() / 1024; }
+
+// Sem nome, vale o final do endereco
+static void nomear(char (&destino)[25], const char* nome, const uint8_t* endereco) {
+  if (nome[0]) strlcpy(destino, nome, sizeof(destino));
+  else snprintf(destino, sizeof(destino), "aparelho %02X:%02X", endereco[4], endereco[5]);
+}
+
+// Os codigos estao em esp_bt_defs.h. 0x1xx = veio do radio (HCI).
+static const char* motivo(esp_bt_status_t codigo) {
+  switch (codigo) {
+    case ESP_BT_STATUS_RMT_DEV_DOWN:
+    case ESP_BT_STATUS_HCI_PAGE_TIMEOUT:           return "aparelho longe ou desligado";
+    case ESP_BT_STATUS_AUTH_FAILURE:               return "senha errada ou recusada";
+    case ESP_BT_STATUS_HCI_AUTH_FAILURE:           return "senha errada";
+    case ESP_BT_STATUS_HCI_KEY_MISSING:            return "o aparelho esqueceu a placa";
+    case ESP_BT_STATUS_AUTH_REJECTED:
+    case ESP_BT_STATUS_HCI_PAIRING_NOT_ALLOWED:    return "pareamento nao permitido";
+    case ESP_BT_STATUS_HCI_REPEATED_ATTEMPTS:      return "tentativas demais, espere";
+    case ESP_BT_STATUS_HCI_CONNECTION_TOUT:        return "sinal perdido";
+    case ESP_BT_STATUS_TIMEOUT:
+    case ESP_BT_STATUS_HCI_HOST_TIMEOUT:
+    case ESP_BT_STATUS_HCI_LMP_RESPONSE_TIMEOUT:   return "o aparelho demorou demais";
+    case ESP_BT_STATUS_HCI_PEER_USER:              return "o aparelho encerrou";
+    case ESP_BT_STATUS_HCI_PEER_POWER_OFF:         return "o aparelho foi desligado";
+    case ESP_BT_STATUS_HCI_MAX_NUM_OF_CONNECTIONS:
+    case ESP_BT_STATUS_HCI_HOST_REJECT_RESOURCES:
+    case ESP_BT_STATUS_HCI_PEER_LOW_RESOURCES:     return "ocupado com outro aparelho?";
+    case ESP_BT_STATUS_HCI_HOST_REJECT_SECURITY:
+    case ESP_BT_STATUS_HCI_HOST_REJECT_DEVICE:     return "o aparelho recusou a placa";
+    case ESP_BT_STATUS_HCI_CONNECTION_EXISTS:      return "ja havia uma conexao";
+    case ESP_BT_STATUS_BUSY:
+    case ESP_BT_STATUS_HCI_CONTROLLER_BUSY:        return "Bluetooth ocupado";
+    case ESP_BT_STATUS_NOMEM:
+    case ESP_BT_STATUS_HCI_MEMORY_FULL:            return "faltou memoria";
+    default:                                       return "motivo nao informado";
+  }
+}
+
+// Os codigos estao em esp_spp_api.h
+static const char* motivoSerial(esp_spp_status_t codigo) {
+  switch (codigo) {
+    case ESP_SPP_BUSY:          return "ocupado";
+    case ESP_SPP_NO_RESOURCE:   return "faltou memoria";
+    case ESP_SPP_NO_CONNECTION: return "a conexao ja tinha caido";
+    case ESP_SPP_NO_SERVER:     return "o aparelho nao oferece";
+    default:                    return "falha geral";
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Simulador: aparelhos de mentira, um a cada 0,7 s
@@ -156,20 +212,39 @@ static void aoAvisar(esp_bt_gap_cb_event_t evento, esp_bt_gap_cb_param_t* p) {
       break;
     case ESP_BT_GAP_DISC_STATE_CHANGED_EVT:  // a busca comecou ou terminou
       buscando = (p->disc_st_chg.state == ESP_BT_GAP_DISCOVERY_STARTED);
+      if (buscando) diario(D_INFO, "Busca Bluetooth comecou");
+      else          diario(D_INFO, "Busca terminou: %d aparelho(s)", quantidade);
       break;
     case ESP_BT_GAP_PIN_REQ_EVT: {           // adaptador antigo: pede senha
       esp_bt_pin_code_t codigo = {};
       const uint8_t n = strlen(senha);       // vazia = recusa, e a tela pede a senha
       memcpy(codigo, senha, n);
       esp_bt_gap_pin_reply(p->pin_req.bda, n > 0, n, codigo);
+      if (n) diario(D_INFO, "O aparelho pediu a senha: enviada");
+      else   diario(D_AVISO, "O aparelho pediu a senha e a placa nao tem");
       break;
     }
     case ESP_BT_GAP_CFM_REQ_EVT:             // aparelho novo: so pede confirmacao
       esp_bt_gap_ssp_confirm_reply(p->cfm_req.bda, true);
+      diario(D_INFO, "O aparelho pediu confirmacao: aceita");
       break;
     case ESP_BT_GAP_AUTH_CMPL_EVT:
       senhaRecusada = (p->auth_cmpl.stat != ESP_BT_STATUS_SUCCESS);
+      if (senhaRecusada) diario(D_AVISO, "Autenticacao falhou: %s (0x%X)", motivo(p->auth_cmpl.stat), p->auth_cmpl.stat);
+      else               diario(D_INFO, "Autenticacao aceita");
       break;
+    case ESP_BT_GAP_ACL_CONN_CMPL_STAT_EVT: {     // o radio achou o aparelho, ou nao
+      const esp_bt_status_t s = p->acl_conn_cmpl_stat.stat;
+      if (s == ESP_BT_STATUS_SUCCESS || s == ESP_BT_STATUS_HCI_SUCCESS) diario(D_INFO, "O aparelho atendeu");
+      else diario(D_AVISO, "Sem ligacao: %s (0x%X)", motivo(s), s);
+      break;
+    }
+    case ESP_BT_GAP_ACL_DISCONN_CMPL_STAT_EVT: {
+      const esp_bt_status_t s = p->acl_disconn_cmpl_stat.reason;
+      if (s == ESP_BT_STATUS_HCI_CONN_CAUSE_LOCAL_HOST) diario(D_INFO, "Ligacao encerrada pela placa");
+      else diario(D_AVISO, "Ligacao encerrada: %s (0x%X)", motivo(s), s);
+      break;
+    }
     case ESP_BT_GAP_REMOVE_BOND_DEV_COMPLETE_EVT:
       esquecendo = false;
       break;
@@ -183,16 +258,27 @@ static void aoAvisar(esp_bt_gap_cb_event_t evento, esp_bt_gap_cb_param_t* p) {
 static void aoAvisarConexao(esp_spp_cb_event_t evento, esp_spp_cb_param_t* p) {
   switch (evento) {
     case ESP_SPP_DISCOVERY_COMP_EVT:   // se achou o servico, a biblioteca ja pediu a conexao
+      if (p->disc_comp.status != ESP_SPP_SUCCESS) {
+        diario(D_AVISO, "Servico serial nao achado: %s (%d)", motivoSerial(p->disc_comp.status), p->disc_comp.status);
+      } else if (p->disc_comp.scn_num == 0) {
+        diario(D_AVISO, "Sem servico serial: nao parece um adaptador OBD2");
+      }
       if (p->disc_comp.status != ESP_SPP_SUCCESS || bt.isClosed()) tentando = false;
       break;
     case ESP_SPP_CL_INIT_EVT:
-      if (p->cl_init.status != ESP_SPP_SUCCESS) tentando = false;
+      if (p->cl_init.status != ESP_SPP_SUCCESS) {
+        diario(D_AVISO, "Conexao serial falhou: %s (%d)", motivoSerial(p->cl_init.status), p->cl_init.status);
+        tentando = false;
+      }
       break;
     case ESP_SPP_OPEN_EVT:
       if (cancelado) esp_spp_disconnect(p->open.handle);   // acaba no CLOSE_EVT
       else tentando = false;
       break;
-    case ESP_SPP_CLOSE_EVT:
+    case ESP_SPP_CLOSE_EVT:              // async = nao foi a placa que fechou
+      if (!p->close.async)  diario(D_INFO, "Conexao fechada pela placa");
+      else if (tentando)    diario(D_AVISO, "O aparelho fechou a conexao antes de completar");
+      else                  diario(D_AVISO, "A conexao caiu");
       tentando = false;
       break;
     default:
@@ -208,7 +294,10 @@ static void tarefaConectar(void*) {
 
 static bool ligar() {
   if (btStarted()) return true;
-  if (!bt.begin("Leitor OBD", true)) return false;   // true = nos procuramos o outro
+  if (!bt.begin("Leitor OBD", true)) {   // true = nos procuramos o outro
+    diario(D_ERRO, "Bluetooth nao ligou, RAM livre %u KB", ramLivreKB());
+    return false;
+  }
 
   esp_bt_gap_register_callback(aoAvisar);
   bt.register_callback(aoAvisarConexao);
@@ -217,6 +306,7 @@ static bool ligar() {
   esp_bt_gap_set_security_param(ESP_BT_SP_IOCAP_MODE, &semTeclado, sizeof(uint8_t));
   // So nos procuramos: ninguem precisa enxergar nem chamar a placa
   esp_bt_gap_set_scan_mode(ESP_BT_NON_CONNECTABLE, ESP_BT_NON_DISCOVERABLE);
+  diario(D_INFO, "Bluetooth ligado, RAM livre %u KB", ramLivreKB());
   return true;
 }
 
@@ -233,21 +323,25 @@ static void pararBusca() {
 bool btIniciarBusca() {
   if (noSimulador()) {
     inicioFalso = millis();
+    buscando = true;
+    diario(D_INFO, "Busca Bluetooth comecou (simulada)");
     return true;
   }
-  if (!ligar()) {
-    Serial.println("ERRO: nao consegui ligar o Bluetooth");
-    return false;
-  }
+  if (!ligar()) return false;
   pararBusca();
   bt.disconnect();
   quantidade = 0;
   buscando = (esp_bt_gap_start_discovery(ESP_BT_INQ_MODE_GENERAL_INQUIRY, DURACAO_BUSCA, 0) == ESP_OK);
+  if (!buscando) diario(D_ERRO, "A busca Bluetooth nao comecou");
   return buscando;
 }
 
 bool btBuscando() {
-  return noSimulador() ? falsosAchados() < NUM_FALSOS : buscando;
+  if (noSimulador() && buscando && falsosAchados() == NUM_FALSOS) {
+    buscando = false;
+    diario(D_INFO, "Busca terminou: %d aparelho(s)", NUM_FALSOS);
+  }
+  return buscando;
 }
 
 uint8_t btQuantidade() {
@@ -283,12 +377,12 @@ static void guardar(const uint8_t* endereco) {
   Preferences p;
   p.begin(PASTA);
   if (p.putBytes("adaptador", guardado, sizeof(guardado)) != sizeof(guardado)) {
-    Serial.println("ERRO: nao consegui guardar o adaptador");
+    diario(D_ERRO, "Nao consegui guardar o adaptador na memoria");
   }
   p.end();
 }
 
-bool btEsquecer(uint8_t i) {
+static bool esquecer(uint8_t i) {
   if (noSimulador()) {
     falsoPareado = false;
     guardar(NENHUM);
@@ -304,8 +398,19 @@ bool btEsquecer(uint8_t i) {
   return true;
 }
 
+bool btEsquecer(uint8_t i) {
+  const AparelhoBt a = btAparelho(i);
+  char nome[25];
+  nomear(nome, a.nome, a.endereco);
+  const bool ok = esquecer(i);
+  diario(ok ? D_INFO : D_AVISO, ok ? "Esqueceu a senha de %s" : "Nao conseguiu esquecer %s", nome);
+  return ok;
+}
+
 // Comeca a conexao com o endereco que esta em "alvo"
-static void comecarConexao() {
+static void comecarConexao(const char* nome) {
+  nomear(nomeAlvo, nome, alvo);
+  diario(D_INFO, reconectando ? "Voltando sozinha a %s" : "Conectando em %s", nomeAlvo);
   cancelado = false;
   inicioConexao = millis();
   if (noSimulador()) return;
@@ -315,6 +420,7 @@ static void comecarConexao() {
   terminou = false;
   tentando = true;
   if (xTaskCreate(tarefaConectar, "conectar", 4096, nullptr, 1, &tarefa) != pdPASS) {
+    diario(D_ERRO, "Sem RAM para tentar conectar");
     tarefa = nullptr;        // faltou memoria
     tentando = false;
     terminou = true;
@@ -326,10 +432,11 @@ void btConectar(uint8_t i, const char* senhaDigitada) {
   falsoAlvo = i;
   const AparelhoBt a = btAparelho(i);
   memcpy(alvo, a.endereco, sizeof(alvo));
-  comecarConexao();
+  comecarConexao(a.nome);
 }
 
 void btCancelar() {
+  diario(D_INFO, "Tentativa cancelada");
   cancelado = true;
 }
 
@@ -341,18 +448,39 @@ static void desligar() {
   tentando = false;
   buscando = false;
   quantidade = 0;
+  diario(D_INFO, "Bluetooth desligado, RAM livre %u KB", ramLivreKB());
+}
+
+// Fim de uma tentativa: anota e devolve o resultado
+static ResultadoBt acabou(ResultadoBt r) {
+  if (r == ResultadoBt::CONECTADO)           diario(D_INFO, "Conectou em %s, RAM livre %u KB", nomeAlvo, ramLivreKB());
+  else if (r == ResultadoBt::SENHA_RECUSADA) diario(D_AVISO, "Senha recusada por %s", nomeAlvo);
+  else if (!cancelado)                       diario(D_AVISO, "Nao conectou em %s", nomeAlvo);
+  return r;
+}
+
+// Simulador: a falha passa pelo mesmo caminho dos avisos de verdade
+static ResultadoBt falsoResultado() {
+  esp_bt_gap_cb_param_t p = {};
+  if (cancelado) return acabou(ResultadoBt::FALHOU);
+  if (falsoAlvo != 0) {
+    p.acl_conn_cmpl_stat.stat = ESP_BT_STATUS_HCI_PAGE_TIMEOUT;
+    aoAvisar(ESP_BT_GAP_ACL_CONN_CMPL_STAT_EVT, &p);
+    return acabou(ResultadoBt::FALHOU);
+  }
+  if (!falsoPareado && strcmp(senha, "1234") != 0) {
+    p.auth_cmpl.stat = ESP_BT_STATUS_AUTH_FAILURE;
+    aoAvisar(ESP_BT_GAP_AUTH_CMPL_EVT, &p);
+    return acabou(ResultadoBt::SENHA_RECUSADA);
+  }
+  falsoPareado = falsoConectado = true;
+  guardar(alvo);
+  return acabou(ResultadoBt::CONECTADO);
 }
 
 ResultadoBt btResultado() {
   const uint32_t passou = millis() - inicioConexao;
-  if (noSimulador()) {
-    if (passou < 2000) return ResultadoBt::CONECTANDO;
-    if (cancelado || falsoAlvo != 0) return ResultadoBt::FALHOU;
-    if (!falsoPareado && strcmp(senha, "1234") != 0) return ResultadoBt::SENHA_RECUSADA;
-    falsoPareado = falsoConectado = true;
-    guardar(alvo);
-    return ResultadoBt::CONECTADO;
-  }
+  if (noSimulador()) return passou < 2000 ? ResultadoBt::CONECTANDO : falsoResultado();
 
   if (!terminou) {
     // A tentativa ja acabou mas bt.connect() segue esperando (ate 10 s): acorda ele
@@ -360,6 +488,7 @@ ResultadoBt btResultado() {
     return ResultadoBt::CONECTANDO;
   }
   if (tentando) {            // bt.connect() desistiu antes do ESP32
+    if (!cancelado) diario(D_AVISO, "Tempo esgotado: %s nao respondeu", nomeAlvo);
     cancelado = true;        // se ainda conectar, aoAvisarConexao() derruba
     if (passou < LIMITE_CONEXAO_MS) return ResultadoBt::CONECTANDO;
   }
@@ -367,17 +496,18 @@ ResultadoBt btResultado() {
   if (tarefa) vTaskDelete(tarefa);   // ja parada, sem segurar nada
   tarefa = nullptr;
   if (tentando) {            // nao acabou nunca: a proxima busca liga tudo de novo
+    diario(D_ERRO, "O Bluetooth nao largou a tentativa: desligando");
     desligar();
-    return ResultadoBt::FALHOU;
+    return acabou(ResultadoBt::FALHOU);
   }
   if (bt.connected()) {
     guardar(alvo);
-    return ResultadoBt::CONECTADO;
+    return acabou(ResultadoBt::CONECTADO);
   }
-  if (!senhaRecusada) return ResultadoBt::FALHOU;
+  if (!senhaRecusada) return acabou(ResultadoBt::FALHOU);
   // Esquece a senha antiga, se havia. Sozinha a placa nunca esquece: so com a pessoa na tela.
   if (!reconectando) esp_bt_gap_remove_bond_device(alvo);
-  return ResultadoBt::SENHA_RECUSADA;
+  return acabou(ResultadoBt::SENHA_RECUSADA);
 }
 
 // ---------------------------------------------------------------------------
@@ -406,14 +536,13 @@ void btManterConectado() {
   if (btConectado() || !btTemGuardado()) return;
   if (acabouEm && millis() - acabouEm < PAUSA_RECONEXAO_MS) return;
   if (!noSimulador() && !ligar()) {
-    Serial.println("ERRO: nao consegui ligar o Bluetooth");
     acabouEm = millis();
     return;
   }
   memcpy(alvo, guardado, sizeof(alvo));
   falsoAlvo = 0;
   reconectando = true;
-  comecarConexao();
+  comecarConexao("");
 }
 
 bool btConectado() {

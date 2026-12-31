@@ -13,7 +13,7 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
 - Abertura: uma logo acende suavemente, fica 1 s e apaga suavemente. Vem com a genérica
   **OBDSP2**; a sua é escolhida em **CONFIG → LOGO**. Tempos no começo de `src/abertura.cpp`.
 - Conexão (tela inicial): quadrados com ícone para **Bluetooth**, **Simulado**, **Layout** (mostra o atual),
-  **Ajustes** (parâmetros), **Config** e **Logs**. A grade preenche a tela conforme a quantidade de quadrados. Escolha entre **Bluetooth OBD2** (procura aparelhos por perto, pede a senha
+  **Ajustes** (parâmetros), **Config**, **Logs** (do carro) e **Diario** (da placa). A grade preenche a tela conforme a quantidade de quadrados. Escolha entre **Bluetooth OBD2** (procura aparelhos por perto, pede a senha
   do adaptador que você tocar e abre o painel com os dados do carro) e
   **Simulado** (valores de teste). Durante o "Conectando...", **VOLTAR** cancela e mostra a lista de novo. Aparelhos já
   pareados têm o botão **ESQUECER**, que apaga a senha guardada. O botão **CONEXAO** no topo do painel volta para esta tela.
@@ -31,6 +31,13 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
   - Erros: códigos de falha do carro (modos 03 e 07 do OBD2), lidos ao conectar e a cada minuto. A placa só lê, nunca apaga
   - Avisos: água ou óleo em ATENCAO ou ALERTA, e queda da conexão
   - A placa não tem relógio: "Lig. 12  03:25" é a 12ª ligação que anotou algo, 3 min 25 s depois de ligar
+- Diário da placa (quadrado **DIARIO** na tela inicial): o que aconteceu dentro da placa, para descobrir o motivo de um erro.
+  Mostra Bluetooth (busca, senha, por que não conectou, quedas), conversa com o adaptador, Wi-Fi, memória livre e por que a placa reiniciou.
+  - Verde: informação; amarelo: aviso; vermelho: erro. Textos repetidos viram um só, com a contagem ("x12")
+  - A hora é o tempo desde que a placa ligou; "antes", em cinza, é de antes do último reinício
+  - Guarda 24 informações e 24 avisos ou erros. Os avisos e erros continuam lá com a placa desligada; as informações, só se ela
+    reiniciar sem perder a energia (ao travar, por exemplo). Senhas nunca são anotadas
+  - Os códigos entre parênteses são os do ESP-IDF: `0x104`, por exemplo, está em `esp_bt_defs.h`
 - O layout também é escolhido na tela inicial, no quadrado **LAYOUT**
 - No painel:
   - **Lambda** em destaque (CLASSICO), com AFR (gasolina, 14,7), estado RICA / IDEAL / POBRE e barra de 0,70 a 1,30
@@ -83,6 +90,7 @@ Só é possível um aparelho por vez: desconecte o celular ou o computador do ad
 | `site_upload_foto/` | A página que o celular abre: `index.html`, `estilo.css` e `pagina.js` |
 | `src/imagem.cpp` | Guarda essa imagem na placa |
 | `src/logs.cpp` | Erros e avisos do carro: guarda e mostra |
+| `src/diario.cpp` | Diário da placa: guarda e mostra o que aconteceu dentro dela |
 | `src/toque.cpp` | Leitura do toque (placa real e simulador) |
 | `src/ui.h` | Cores e botão comuns a todas as telas |
 
@@ -125,7 +133,7 @@ Para testar se os parâmetros ficaram salvos, use o botão vermelho **REINICIAR*
 parar e iniciar o simulador apaga a memória.
 
 Limitações: o Wokwi não simula Bluetooth, então a lista de aparelhos lá é de mentira
-(só o `OBDII` conecta, com a senha 1234, e a água "esquenta" sozinha). Por isso o canto do painel mostra "DADOS FALSOS" em vez de "AO VIVO". A placa simulada é um ESP32 comum + tela, sem o LED RGB e o LDR da CYD.
+(só o `OBDII` conecta, com a senha 1234, e a água "esquenta" sozinha). Escolher outro aparelho ou errar a senha gera os avisos no **DIARIO**. Por isso o canto do painel mostra "DADOS FALSOS" em vez de "AO VIVO". A placa simulada é um ESP32 comum + tela, sem o LED RGB e o LDR da CYD.
 O chip de toque do simulador é diferente do da placa; o firmware detecta qual dos dois está presente.
 
 ## Como a TFT_eSPI funciona

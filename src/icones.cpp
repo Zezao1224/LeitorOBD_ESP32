@@ -1,3 +1,4 @@
+#include "ajustes_tela.h"
 #include "icones.h"
 #include "ui.h"
 
@@ -47,4 +48,17 @@ void iconeLogs(int16_t x, int16_t y) {
   tft.fillTriangle(x, y - 20, x - 22, y + 18, x + 22, y + 18, COR_ALERTA);
   tft.fillRect(x - 2, y - 6, 5, 13, TFT_WHITE);   // "!"
   tft.fillRect(x - 2, y + 10, 5, 5, TFT_WHITE);
+}
+
+void iconeDiario(int16_t x, int16_t y) {
+  const uint16_t cor = corAjustada(0xB41F);         // lilas: nenhum outro quadrado usa
+  for (int16_t i = -8; i <= 8; i += 8) {            // 3 pinos de cada lado
+    tft.fillRect(x + i - 1, y - 20, 3, 41, cor);
+    tft.fillRect(x - 20, y + i - 1, 41, 3, cor);
+  }
+  tft.fillRoundRect(x - 14, y - 14, 29, 29, 4, cor);
+  tft.fillRect(x - 8, y - 8, 17, 17, COR_CARTAO);
+  tft.fillRect(x - 5, y - 4, 11, 2, cor);           // linhas de texto dentro do chip
+  tft.fillRect(x - 5, y, 11, 2, cor);
+  tft.fillRect(x - 5, y + 4, 7, 2, cor);
 }

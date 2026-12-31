@@ -27,6 +27,7 @@
 //   envio.cpp     -> recebe do celular, por Wi-Fi, a imagem da abertura (a pagina fica em site_upload_foto/)
 //   imagem.cpp    -> guarda essa imagem na placa
 //   logs.cpp      -> guarda e mostra os erros e avisos do carro
+//   diario.cpp    -> guarda e mostra o que aconteceu dentro da placa (Bluetooth, Wi-Fi, reinicios)
 //   toque.cpp     -> le o toque na tela
 //   ui.h          -> cores e botao comuns a todas as telas
 //
@@ -44,6 +45,7 @@
 #include "dados.h"
 #include "toque.h"
 #include "config.h"
+#include "diario.h"
 #include "bluetooth.h"
 #include "conexao.h"
 #include "logs.h"
@@ -54,7 +56,7 @@ const uint32_t ATUALIZAR_MS = 50;   // painel redesenhado 20x por segundo
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("Iniciando a tela...");
+  diarioIniciar();             // antes de tudo: os outros ja anotam nele
 
   tft.init();
   tft.setRotation(1);          // 0/2 = retrato (240x320), 1/3 = paisagem (320x240)
@@ -72,7 +74,7 @@ void setup() {
   historicoLimpar();
   painelIniciar();
 
-  Serial.println("Pronto!");
+  diario(D_INFO, "Pronto, RAM livre %u KB", (unsigned)ESP.getFreeHeap() / 1024);
 }
 
 void loop() {

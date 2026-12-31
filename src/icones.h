@@ -9,3 +9,4 @@ void iconeLayout(int16_t x, int16_t y);       // grade de blocos
 void iconeParametros(int16_t x, int16_t y);   // controles deslizantes
 void iconeConfig(int16_t x, int16_t y);       // engrenagem
 void iconeLogs(int16_t x, int16_t y);         // triangulo de alerta
+void iconeDiario(int16_t x, int16_t y);       // chip com pinos

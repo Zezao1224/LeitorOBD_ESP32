@@ -1,6 +1,7 @@
 #include <Preferences.h>
 #include "config.h"
 #include "dados.h"
+#include "diario.h"
 
 Config config;
 
@@ -99,7 +100,7 @@ void configCarregar() {
   for (uint8_t i = 1; i < NUM_DADOS; i++) {
     LimitesTemp* t = limitesDe(config, i);
     if (limitesValidos(*t, i)) continue;
-    Serial.printf("Limites de %s invalidos na memoria: usando os padroes\n", DADOS[i].nome);
+    diario(D_AVISO, "Limites de %s invalidos na memoria: usando os padroes", DADOS[i].nome);
     *t = *limitesDe(padrao, i);
   }
   if (config.logoInicial != LOGO_CELULAR) config.logoInicial = LOGO_GENERICA;
@@ -117,7 +118,7 @@ void configCarregar() {
 void configSalvar() {
   Preferences p;
   if (!p.begin(PASTA)) {
-    Serial.println("ERRO: nao consegui gravar os parametros");
+    diario(D_ERRO, "Nao consegui gravar os parametros");
     return;
   }
   p.putFloat("rica",     config.lambdaRica);
@@ -134,5 +135,5 @@ void configSalvar() {
   p.putUChar("layout",   config.layout);
   p.putBytes("meus",     config.meus, sizeof(config.meus));
   p.end();
-  Serial.println("Parametros gravados");
+  diario(D_INFO, "Parametros gravados");
 }

@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "bluetooth.h"
+#include "diario.h"
 #include "logs.h"
 #include "obd.h"
 
@@ -238,9 +239,26 @@ static void proximaConsulta() {
   } while (!existe(passo));
 }
 
+// O que o adaptador disse quando nao veio um valor (os espacos ja foram tirados)
+static const char* explicacao(bool chegou) {
+  static const struct { const char *resposta, *texto; } CONHECIDAS[] = {
+    { "NODATA",          "sem dados (NO DATA)" },
+    { "UNABLETOCONNECT", "chave desligada? (UNABLE TO CONNECT)" },
+    { "STOPPED",         "interrompido (STOPPED)" },
+    { "BUSINIT",         "falha ao iniciar (BUS INIT)" },
+    { "CANERROR",        "falha na rede do carro (CAN ERROR)" },
+  };
+  if (!chegou) return "tempo esgotado";
+  for (const auto& c : CONHECIDAS) {
+    if (strstr(resposta, c.resposta)) return c.texto;
+  }
+  return resposta[0] ? resposta : "resposta vazia";
+}
+
 static void tratarPreparo(bool chegou) {
   if (!procurandoCarro()) {
     if (!chegou) {
+      diario(D_AVISO, "Adaptador nao respondeu ao preparo (%s)", PREPARO[passo]);
       recomecar();
       return;
     }
@@ -251,12 +269,14 @@ static void tratarPreparo(bool chegou) {
     vez = falhas = 0;
     passo = ORDEM[0];
     estado = EstadoObd::LENDO;
+    diario(D_INFO, "Lendo o carro, protocolo %c", protocolo);
     return;
   }
   if (strstr(resposta, "4100")) {
     passo++;
     return;
   }
+  if (estado != EstadoObd::SEM_CARRO) diario(D_AVISO, "Carro nao responde: %s", explicacao(chegou));   // so na primeira vez
   if (!chegou) recomecar();
   estado = EstadoObd::SEM_CARRO;   // chave desligada, por exemplo: tenta de novo
   pausar(1000);
@@ -275,11 +295,13 @@ static void tratarConsulta(bool chegou) {
     }
     Serial.printf("OBD %s = %.2f\n", c.pergunta, valor);
   } else if (!chegou) {
+    diario(D_AVISO, "Adaptador parou de responder durante a leitura");
     recomecar();                   // sem o ">" nao da para saber de quem e a proxima resposta
     return;
   } else if (!c.lido && passo != OBD_ROTACAO) {
     c.tentativas++;                // talvez o carro nao tenha
   } else if (++falhas >= MAX_FALHAS) {
+    diario(D_AVISO, "Carro sem resposta: %s", explicacao(chegou));
     recomecar();
     return;
   } else if (falhas == 1) {
@@ -292,6 +314,7 @@ static void tratarConsulta(bool chegou) {
 static void tratarErros(bool chegou) {
   if (!chegou) {
     errosMudos++;
+    diario(D_AVISO, "Adaptador nao respondeu aos codigos de falha (0%d)", modoErros);
     recomecar();
     return;
   }

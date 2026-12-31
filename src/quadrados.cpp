@@ -14,6 +14,7 @@
 
 #include <Arduino.h>
 #include "dados.h"
+#include "diario.h"
 #include "layouts.h"
 #include "ui.h"
 
@@ -171,8 +172,8 @@ static void iniciar(const Grade& g) {
   const uint16_t paleta[] = { COR_FUNDO, COR_CARTAO, COR_BORDA, COR_ROTULO, TFT_WHITE, 0x630C, COR_OK };   // ordem dos P_...
   spr.setColorDepth(4);
   if (spr.createSprite((w + 1) & ~1, h)) spr.createPalette(paleta, sizeof(paleta) / sizeof(paleta[0]));
-  else Serial.println("ERRO: sem RAM para os quadrados");
-  Serial.printf("Quadrados, RAM livre: %u\n", ESP.getFreeHeap());
+  else diario(D_ERRO, "Sem RAM para desenhar os quadrados");
+  diario(D_INFO, "Painel de quadrados, RAM livre %u KB", (unsigned)ESP.getFreeHeap() / 1024);
 }
 
 void quadradosIniciar() {

@@ -15,6 +15,7 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include "ajustes_tela.h"
+#include "diario.h"
 #include "escolha_logo.h"
 #include "toque.h"
 #include "ui.h"
@@ -97,7 +98,7 @@ void ajustesTelaCarregar() {
 static void salvar() {
   Preferences p;
   if (!p.begin(PASTA)) {
-    Serial.println("ERRO: nao consegui gravar os ajustes da tela");
+    diario(D_ERRO, "Nao consegui gravar os ajustes da tela");
     return;
   }
   p.putUChar("brilho", ajustes.brilho);

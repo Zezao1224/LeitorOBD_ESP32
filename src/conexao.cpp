@@ -20,6 +20,7 @@
 #include "ajustes_tela.h"
 #include "bluetooth.h"
 #include "conexao.h"
+#include "diario.h"
 #include "icones.h"
 #include "layouts.h"
 #include "logs.h"
@@ -315,6 +316,7 @@ static bool abrirLayout(FonteDados&)     { escolherLayout();    return false; }
 static bool abrirParametros(FonteDados&) { mostrarParametros(); return false; }
 static bool abrirConfig(FonteDados&)     { mostrarAjustesTela(); return false; }
 static bool abrirLogs(FonteDados&)       { mostrarLogs();       return false; }
+static bool abrirDiario(FonteDados&)     { mostrarDiario();     return false; }
 
 static const char* nomeDoLayout() { return LAYOUTS[config.layout].nome; }
 
@@ -333,7 +335,8 @@ static const Quadrado QUADRADOS[] = {
   { "LAYOUT",    iconeLayout,     abrirLayout, nomeDoLayout },
   { "AJUSTES",   iconeParametros, abrirParametros },   // PARAMETROS nao cabe na largura
   { "CONFIG",    iconeConfig,     abrirConfig },
-  { "LOGS",      iconeLogs,       abrirLogs },
+  { "LOGS",      iconeLogs,       abrirLogs },         // do carro
+  { "DIARIO",    iconeDiario,     abrirDiario },       // da placa
 };
 static const uint8_t NUM_QUADRADOS = sizeof(QUADRADOS) / sizeof(QUADRADOS[0]);
 static_assert(NUM_QUADRADOS <= 12, "a tela inicial so tem 12 lugares");

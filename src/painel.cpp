@@ -20,6 +20,7 @@
 // numa SPRITE (uma imagem na RAM) e so depois enviado inteiro para a tela.
 
 #include <Arduino.h>
+#include "diario.h"
 #include "painel.h"
 #include "ajustes_tela.h"
 #include "config.h"   // limites de lambda e temperatura
@@ -182,9 +183,10 @@ void classicoIniciar() {
   // As sprites ocupam RAM: 312x104 + 154x100 pixels x 2 bytes = ~95 KB
   // Com o Bluetooth ligado pode nao caber: ai usa menos cores e metade da RAM.
   if (!criarSprites(16) && !criarSprites(8)) {
-    Serial.println("ERRO: sem RAM para as sprites do painel");
+    diario(D_ERRO, "Sem RAM para desenhar o painel");
   }
-  Serial.printf("Painel com %d bits de cor, RAM livre: %u\n", sprTemp.getColorDepth(), ESP.getFreeHeap());
+  diario(D_INFO, "Painel com %d bits de cor, RAM livre %u KB", sprTemp.getColorDepth(),
+         (unsigned)ESP.getFreeHeap() / 1024);
 }
 
 void classicoEncerrar() {

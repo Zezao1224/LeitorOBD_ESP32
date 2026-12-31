@@ -17,6 +17,7 @@
 
 #include <Arduino.h>
 #include "dados.h"
+#include "diario.h"
 #include "layouts.h"
 #include "toque.h"
 #include "ui.h"
@@ -184,7 +185,7 @@ void editarLayout(uint8_t meu) {
   pagina = 0;
   spr.setColorDepth(4);
   if (!spr.createSprite(tft.width(), AREA_H)) {
-    Serial.println("ERRO: sem RAM para o editor");
+    diario(D_ERRO, "Sem RAM para o editor de layouts");
     return;
   }
   const uint16_t paleta[] = { COR_FUNDO, COR_CARTAO, COR_BORDA, COR_ROTULO, TFT_WHITE, COR_OK };   // ordem dos P_...
