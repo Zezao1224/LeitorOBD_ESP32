@@ -7,9 +7,9 @@
 //  | (B)  | (>)  | [##] | -o-  |    | OBDII               perto |
 //  |BLUET.|SIMUL.|LAYOUT|AJUST.|    | Celular             medio |  <- tocar pareia
 //  +------+------+------+------+    | Fone                longe |
-//  | /!\  |                    |    | Ja pareado     [ESQUECER] |
-//  | LOGS |   (lugares livres) |    +---------------------------+
-//  +------+--------------------+    | VOLTAR | BUSCAR  |  MAIS  |
+//  | \o/  | /!\  |             |    | Ja pareado     [ESQUECER] |
+//  | TELA | LOGS |   (livres)  |    +---------------------------+
+//  +------+------+-------------+    | VOLTAR | BUSCAR  |  MAIS  |
 //                                   +---------------------------+
 //
 // Ao tocar em um aparelho novo, um teclado numerico pede a senha dele.
@@ -17,6 +17,7 @@
 // So se redesenha o que mudou, para nao piscar.
 
 #include <Arduino.h>
+#include "ajustes_tela.h"
 #include "bluetooth.h"
 #include "conexao.h"
 #include "icones.h"
@@ -312,6 +313,7 @@ static bool abrirSimulado(FonteDados& fonte) {
 }
 static bool abrirLayout(FonteDados&)     { escolherLayout();    return false; }
 static bool abrirParametros(FonteDados&) { mostrarParametros(); return false; }
+static bool abrirTela(FonteDados&)       { mostrarAjustesTela(); return false; }
 static bool abrirLogs(FonteDados&)       { mostrarLogs();       return false; }
 
 static const char* nomeDoLayout() { return LAYOUTS[config.layout].nome; }
@@ -329,6 +331,7 @@ static const Quadrado QUADRADOS[] = {
   { "SIMULADO",  iconeSimulado,   abrirSimulado },
   { "LAYOUT",    iconeLayout,     abrirLayout, nomeDoLayout },
   { "AJUSTES",   iconeParametros, abrirParametros },   // PARAMETROS nao cabe na largura
+  { "TELA",      iconeTela,       abrirTela },
   { "LOGS",      iconeLogs,       abrirLogs },
 };
 static const uint8_t NUM_QUADRADOS = sizeof(QUADRADOS) / sizeof(QUADRADOS[0]);
