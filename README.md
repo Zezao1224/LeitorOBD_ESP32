@@ -69,7 +69,8 @@ Só é possível um aparelho por vez: desconecte o celular ou o computador do ad
 | `src/bluetooth.cpp` | Busca, senha e conexão Bluetooth |
 | `src/parametros.cpp` | Tela de parâmetros |
 | `src/config.h` / `config.cpp` | Valores padrão dos parâmetros e gravação na memória |
-| `src/envio.cpp` / `pagina.h` | Recebe a imagem da abertura pelo Wi-Fi; a página que o celular abre |
+| `src/envio.cpp` | Recebe a imagem da abertura pelo Wi-Fi |
+| `site_upload_foto/` | A página que o celular abre: `index.html`, `estilo.css` e `pagina.js` |
 | `src/imagem.cpp` | Guarda essa imagem na placa |
 | `src/logs.cpp` | Erros e avisos do carro: guarda e mostra |
 | `src/toque.cpp` | Leitura do toque (placa real e simulador) |

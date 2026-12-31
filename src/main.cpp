@@ -22,7 +22,7 @@
 //   conexao.cpp   -> tela inicial: de onde vem os dados e botao PARAMETROS
 //   parametros.cpp-> tela de ajustes
 //   config.cpp    -> guarda os ajustes na memoria da placa
-//   envio.cpp     -> recebe do celular, por Wi-Fi, a imagem da abertura (pagina.h e a pagina)
+//   envio.cpp     -> recebe do celular, por Wi-Fi, a imagem da abertura (a pagina fica em site_upload_foto/)
 //   imagem.cpp    -> guarda essa imagem na placa
 //   logs.cpp      -> guarda e mostra os erros e avisos do carro
 //   toque.cpp     -> le o toque na tela

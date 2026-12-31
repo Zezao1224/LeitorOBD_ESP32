@@ -3,10 +3,11 @@
 //  | ENVIAR IMAGEM                   |
 //  +------------------+  1 de 2      |
 //  |                  |  Aponte a    |     1 de 2: QR code que entra no Wi-Fi da placa
-//  |     QR code      |  camera...   |     2 de 2: QR code que abre a pagina (pagina.h)
+//  |     QR code      |  camera...   |     2 de 2: QR code que abre a pagina
 //  |                  |              |
 //  +------------------+ [ VOLTAR ]   |
 //
+// A pagina fica na pasta site_upload_foto/ e vai junto no programa (platformio.ini).
 // Quem reduz e converte a foto e a pagina, no celular: a placa so recebe o
 // resultado (150 KB). O iPhone nao manda arquivos por Bluetooth para a placa.
 //
@@ -17,12 +18,16 @@
 #include <qrcode.h>
 #include "envio.h"
 #include "imagem.h"
-#include "pagina.h"
 #include "toque.h"
 #include "ui.h"
 
 static const char* REDE = "LeitorOBD";
 static const char* ENDERECO = "http://192.168.4.1";   // o ESP32 usa sempre este
+
+// Os arquivos de site_upload_foto/, postos no programa pelo PlatformIO
+extern const char INDEX_HTML[] asm("_binary_site_upload_foto_index_html_start");
+extern const char ESTILO_CSS[] asm("_binary_site_upload_foto_estilo_css_start");
+extern const char PAGINA_JS[]  asm("_binary_site_upload_foto_pagina_js_start");
 
 static const Botao BT_VOLTAR = { 212, 192, 104, 44, "VOLTAR" };
 static const int16_t QR_X = 4, QR_Y = 30, QR_LADO = 204;
@@ -126,7 +131,9 @@ static bool ligarWifi() {
   snprintf(senha, sizeof(senha), "%08u", (unsigned)(esp_random() % 100000000));
   if (!WiFi.softAP(REDE, senha, 1, 0, 1)) return false;   // canal 1, visivel, um celular por vez
 
-  servidor.on("/", HTTP_GET, [] { servidor.send_P(200, "text/html", PAGINA); });
+  servidor.on("/", HTTP_GET, [] { servidor.send_P(200, "text/html", INDEX_HTML); });
+  servidor.on("/estilo.css", HTTP_GET, [] { servidor.send_P(200, "text/css", ESTILO_CSS); });
+  servidor.on("/pagina.js", HTTP_GET, [] { servidor.send_P(200, "text/javascript", PAGINA_JS); });
   servidor.on("/imagem", HTTP_POST, responder, receberPedaco);
   servidor.begin();
   return true;

@@ -1,0 +1,66 @@
+/* Aparencia da pagina que o celular abre */
+
+body {
+  margin: 0 auto;
+  padding: 20px;
+  max-width: 480px;
+  background: #000;
+  color: #fff;
+  font: 17px system-ui,sans-serif;
+}
+
+h1 {
+  font-size: 22px;
+  margin: 0 0 16px;
+}
+
+canvas {
+  width: 100%;
+  display: block;
+  background: #000;
+  border: 1px solid #3a3c3a;
+  border-radius: 8px;
+  box-sizing: border-box;
+  touch-action: none;
+}
+
+label.b,button {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #3a3c3a;
+  border-radius: 8px;
+  background: #1a1c1a;
+  color: #fff;
+  font: inherit;
+  text-align: center;
+}
+
+button {
+  background: #2ad14a;
+  color: #000;
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: .4;
+}
+
+input[type=range] {
+  width: 100%;
+  margin: 8px 0 0;
+}
+
+input[type=file] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+}
+
+p {
+  color: #9c9e9c;
+  min-height: 1.4em;
+  margin: 12px 0 0;
+}

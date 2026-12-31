@@ -1,38 +1,6 @@
-// A pagina que o celular abre (envio.cpp). Ela mostra a foto em um quadro do
-// tamanho da tela, deixa ajustar, converte para RGB565 e manda para a placa.
-#pragma once
-#include <Arduino.h>
+// Mostra a foto em um quadro do tamanho da tela da placa, deixa ajustar,
+// converte para o formato dela (RGB565) e envia. Quem recebe e src/envio.cpp.
 
-static const char PAGINA[] PROGMEM = R"HTML(<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Leitor OBD</title>
-<style>
-body{margin:0 auto;padding:20px;max-width:480px;background:#000;color:#fff;font:17px system-ui,sans-serif}
-h1{font-size:22px;margin:0 0 16px}
-canvas{width:100%;display:block;background:#000;border:1px solid #3a3c3a;border-radius:8px;box-sizing:border-box;touch-action:none}
-label.b,button{display:block;width:100%;box-sizing:border-box;margin-top:16px;padding:16px;border:1px solid #3a3c3a;border-radius:8px;
-background:#1a1c1a;color:#fff;font:inherit;text-align:center}
-button{background:#2ad14a;color:#000;font-weight:600}
-button:disabled{opacity:.4}
-input[type=range]{width:100%;margin:8px 0 0}
-input[type=file]{position:absolute;opacity:0;width:1px}
-p{color:#9c9e9c;min-height:1.4em;margin:12px 0 0}
-</style>
-</head>
-<body>
-<h1>Imagem de abertura</h1>
-<canvas id="tela" width="320" height="240"></canvas>
-<label class="b">Escolher foto<input id="arquivo" type="file" accept="image/*"></label>
-<p id="aviso" role="status">Escolha uma foto do celular.</p>
-<div id="ajuste" hidden>
-<label for="zoom">Tamanho</label>
-<input id="zoom" type="range" min="1" max="5" step="0.01" value="1">
-<button id="enviar">Enviar para a placa</button>
-</div>
-<script>
 const $ = id => document.getElementById(id), W = 320, H = 240;
 const c = $('tela').getContext('2d', { willReadFrequently: true });
 const foto = new Image();
@@ -102,7 +70,3 @@ $('enviar').onclick = async () => {
     $('aviso').textContent = 'Não chegou na placa. Confira se está no Wi-Fi LeitorOBD e tente de novo.';
   }
 };
-</script>
-</body>
-</html>
-)HTML";
