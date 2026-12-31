@@ -26,6 +26,8 @@ const Dado DADOS[NUM_DADOS] = {
   { "CATAL.",  "C",     &Leituras::catalisadorC,  0,     0, 1200,      10,     false, { 300,  800,  900 } },
   { "PEDAL",   "%",     &Leituras::pedal,         0,     0,  100,       5,     false, {   0,   70,   90 } },
   { "GASTO",   "L/h",   &Leituras::consumo,       1,     0,   50,       0.5f,  false, {   0,    8,   15 } },
+  // kg/cm2 e o "quilo" dos manometros. Conferir com o carro: a pressao normal muda muito de um motor para outro
+  { "TURBO",   "kg/cm2", &Leituras::turbo,         2,    -1,    3,       0.05f, false, { -1, 1.0f, 1.2f } },
 };
 
 static int16_t  pontos[NUM_DADOS][PONTOS];

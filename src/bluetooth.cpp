@@ -135,6 +135,7 @@ static void falsoResponder(const char* pergunta) {
   else if (!strcmp(pergunta, "010F")) valor = 40 + 38 + segundos / 10 % 5;
   else if (!strcmp(pergunta, "0111")) valor = 25 + 150 * pe;
   else if (!strcmp(pergunta, "012F")) valor = 158;
+  else if (!strcmp(pergunta, "0133")) valor = 100;
   else if (!strcmp(pergunta, "0146")) valor = 40 + 24;
 
   if (valor >= 0) {

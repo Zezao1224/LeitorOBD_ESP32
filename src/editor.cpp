@@ -78,7 +78,10 @@ static void desenharPeca(uint8_t lugar, uint8_t borda) {
   const int16_t x = lugarX(lugar), y = lugarY(lugar), w = p.largura * LUG_W - VAO, h = p.altura * LUG_H - VAO;
   bloco(x, y, w, h, p.dado, P_CARTAO, borda, P_BRANCO);
   spr.fillTriangle(x + w - 4, y + h - 13, x + w - 4, y + h - 4, x + w - 13, y + h - 4, P_ROTULO);   // canto
-  if (p.largura * p.altura > 1) {   // vai ter grafico
+  if (p.dado == DADO_TURBO + 1 && p.largura * p.altura > 1) {   // vai ter manometro
+    spr.drawCircle(x + w / 2, y + h / 2 + 16, 7, P_VERDE);
+    spr.drawLine(x + w / 2, y + h / 2 + 16, x + w / 2 + 4, y + h / 2 + 12, P_VERDE);
+  } else if (p.largura * p.altura > 1) {   // vai ter grafico
     const int16_t gx = x + w / 2 - 15, gy = y + h / 2 + 15;
     spr.drawLine(gx, gy, gx + 10, gy - 6, P_VERDE);
     spr.drawLine(gx + 10, gy - 6, gx + 18, gy - 1, P_VERDE);

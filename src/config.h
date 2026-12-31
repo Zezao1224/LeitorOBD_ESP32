@@ -23,7 +23,7 @@ static const uint8_t LOGO_CELULAR = 3;
 static const uint8_t NUM_PRONTOS = 2, NUM_MEUS = 4;
 static const uint8_t NUM_LAYOUTS = NUM_PRONTOS + NUM_MEUS;
 
-static const uint8_t NUM_DADOS = 20;     // tabela DADOS em dados.cpp
+static const uint8_t NUM_DADOS = 21;     // tabela DADOS em dados.cpp
 
 // Um quadrado de um layout montado pela pessoa. Fica anotado no lugar do seu canto
 // de cima, a esquerda; os outros lugares que ele cobre ficam vazios.

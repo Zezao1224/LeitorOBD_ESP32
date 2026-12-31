@@ -16,6 +16,8 @@ struct Leituras {
   float carga      = NAN;   // esforco do motor, em %
   float borboleta  = NAN;   // abertura, em %
   float coletor    = NAN;   // pressao no coletor de admissao, em kPa
+  float turbo      = NAN;   // coletor menos o ar de fora, em kg/cm2; negativo = vacuo
+  bool  temTurbo   = false; // ja passou da pressao do ar de fora: o carro e turbo
   float avanco     = NAN;   // avanco da ignicao, em graus
   float sondaV     = NAN;   // sonda antes do catalisador, em volts
   float tensao     = NAN;   // bateria, em volts

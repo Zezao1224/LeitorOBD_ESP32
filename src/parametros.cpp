@@ -18,7 +18,7 @@
 // ---------------------------------------------------------------------------
 // Botoes (x, y, largura, altura, texto)
 // ---------------------------------------------------------------------------
-static_assert(NUM_DADOS <= 20, "a lista so tem lugar para 20 dados");
+static_assert(NUM_DADOS <= 25, "a lista so tem lugar para 25 dados");
 
 static const Botao BT_SAIR   = {   4, 196, 312, 40, "VOLTAR" };
 static const Botao BT_LIGADO = { 184, 4, 132, 38, "LIGADO" };       // o texto muda
@@ -27,7 +27,7 @@ static const int16_t VALOR_X = 226;   // centro do numero, entre [-] e [+]
 static const uint8_t MAX_LINHAS = 3;
 
 static Botao botaoDado(uint8_t i) {
-  return { (int16_t)(4 + (i % 5) * 63), (int16_t)(28 + (i / 5) * 42), 59, 38, DADOS[i].nome };
+  return { (int16_t)(4 + (i % 5) * 63), (int16_t)(27 + (i / 5) * 34), 59, 31, DADOS[i].nome };
 }
 static int16_t linhaY(uint8_t i)    { return 50 + i * 48; }
 static Botao   botaoMenos(uint8_t i) { return { 136, linhaY(i), 48, 40, "-" }; }
@@ -62,7 +62,7 @@ static void desenharLista() {
   for (uint8_t i = 0; i < NUM_DADOS; i++) {
     const Botao b = botaoDado(i);
     b.desenhar(COR_CARTAO, ligado(i) ? TFT_WHITE : COR_ROTULO);
-    if (ligado(i)) tft.fillRect(b.x + 8, b.y + b.h - 7, b.w - 16, 4, COR_OK);
+    if (ligado(i)) tft.fillRect(b.x + 8, b.y + b.h - 6, b.w - 16, 3, COR_OK);
   }
   BT_SAIR.desenhar();
 }

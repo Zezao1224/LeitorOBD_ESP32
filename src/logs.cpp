@@ -160,6 +160,8 @@ static const Descricao DESCRICOES[] = {   // os mais comuns; 0x0171 = P0171
   { 0x0135, "Aquecedor da sonda lambda" },
   { 0x0171, "Mistura pobre" },
   { 0x0172, "Mistura rica" },
+  { 0x0234, "Pressao do turbo alta demais" },
+  { 0x0299, "Pressao do turbo baixa" },
   { 0x0300, "Falha de ignicao em varios cilindros" },
   { 0x0301, "Falha de ignicao no cilindro 1" },
   { 0x0302, "Falha de ignicao no cilindro 2" },

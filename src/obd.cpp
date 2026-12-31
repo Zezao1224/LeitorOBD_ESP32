@@ -41,12 +41,12 @@ static Consulta consultas[NUM_DADOS_OBD] = {   // na ordem de DadoObd
   { "010C", "410C" },
   { "010D", "410D" },
   { "0114", "4114" },
+  { "010B", "410B" },
   { "0105", "4105" },
   { "010F", "410F" },
   { "015C", "415C" },
   { "0104", "4104" },
   { "0111", "4111" },
-  { "010B", "410B" },
   { "010E", "410E" },
   { "ATRV", "" },      // quem mede a bateria e o adaptador; responde "13.9V"
   { "0106", "4106" },
@@ -57,13 +57,15 @@ static Consulta consultas[NUM_DADOS_OBD] = {   // na ordem de DadoObd
   { "013C", "413C" },
   { "0149", "4149" },
   { "015E", "415E" },
+  { "0133", "4133" },
 };
 
-// Uma volta: os tres dados rapidos e dois dos lentos (cada vez outros dois).
-// Volta de 5 perguntas = ~1,5 s. Cada lento que o carro tem soma ~0,75 s ao
-// intervalo dos lentos: com 8 deles sao ~6 s, com todos os 16, ~12 s.
+// Uma volta: os quatro dados rapidos e dois dos lentos (cada vez outros dois).
+// O coletor vai duas vezes, porque a pressao do turbo sobe em menos de 1 s.
+// Volta de 7 perguntas = ~2,1 s. Cada lento que o carro tem soma ~1 s ao
+// intervalo dos lentos: com 7 deles sao ~7 s, com todos os 16, ~17 s.
 static const DadoObd LENTO = NUM_DADOS_OBD;
-static const DadoObd ORDEM[] = { OBD_ROTACAO, LENTO, OBD_VELOCIDADE, LENTO, OBD_SONDA };
+static const DadoObd ORDEM[] = { OBD_ROTACAO, OBD_COLETOR, LENTO, OBD_VELOCIDADE, OBD_COLETOR, LENTO, OBD_SONDA };
 static const uint8_t NUM_ORDEM = sizeof(ORDEM) / sizeof(ORDEM[0]);
 
 // Valor mais velho que isso nao e mostrado. Da para perder uma volta sem piscar.
@@ -165,7 +167,7 @@ static bool lerValor(uint8_t dado, float& valor) {
     case OBD_CORRECAO_LONGA: valor = a * 100 / 128.0f - 100; return true;
     case OBD_AVANCO:      valor = a / 2.0f - 64;      return true;
     case OBD_SONDA:       valor = a / 200.0f;         return true;
-    default:              valor = a;                  return true;   // velocidade e coletor
+    default:              valor = a;                  return true;   // velocidade e pressoes
   }
 }
 
