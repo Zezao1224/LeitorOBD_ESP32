@@ -22,6 +22,7 @@
 //   conexao.cpp   -> tela inicial: de onde vem os dados e botao PARAMETROS
 //   parametros.cpp-> tela de ajustes
 //   config.cpp    -> guarda os ajustes na memoria da placa
+//   logs.cpp      -> guarda e mostra os erros e avisos do carro
 //   toque.cpp     -> le o toque na tela
 //   ui.h          -> cores e botao comuns a todas as telas
 //
@@ -38,7 +39,9 @@
 #include "dados.h"
 #include "toque.h"
 #include "config.h"
+#include "bluetooth.h"
 #include "conexao.h"
+#include "logs.h"
 
 TFT_eSPI tft = TFT_eSPI();   // a tela (usada pelos outros arquivos via tela.h)
 
@@ -57,9 +60,12 @@ void setup() {
   // No simulador as cores ja saem certas.
   if (!noSimulador()) tft.invertDisplay(true);
   configCarregar();            // antes da abertura: ela precisa saber a logo escolhida
+  logsCarregar();
+  btCarregar();
 
   mostrarAbertura();
-  sensoresIniciar(escolherConexao());
+  // Ja conectou em um adaptador antes: vai direto para o painel, e a conexao e feita la
+  sensoresIniciar(btTemGuardado() ? FonteDados::BLUETOOTH : escolherConexao());
   historicoLimpar();
   painelIniciar();
 
@@ -71,12 +77,17 @@ void loop() {
   if (toqueNovo(x, y)) {
     if (painelTocouConexao(x, y)) {
       painelEncerrar();        // devolve a memoria: o Bluetooth precisa dela
+      sensoresIniciar(FonteDados::SIMULADO);   // larga o carro, senao a saida iria para os logs como queda
       sensoresIniciar(escolherConexao());   // de la tambem se abre a tela de parametros
       historicoLimpar();
       painelIniciar();         // redesenha o painel, ja com os limites atuais
     } else if (painelTocouLayouts(x, y)) {
       painelEncerrar();        // antes da escolha: ainda e o layout antigo
       escolherLayout();        // a conexao com o carro continua
+      painelIniciar();
+    } else if (painelTocouLogs(x, y)) {
+      painelEncerrar();
+      mostrarLogs();
       painelIniciar();
     }
   }

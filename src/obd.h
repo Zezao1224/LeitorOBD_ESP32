@@ -1,5 +1,5 @@
 // Conversa com o carro pelo adaptador ELM327, ja conectado por Bluetooth.
-// So faz consultas (modo 01 do OBD2): nao apaga nem altera nada no carro.
+// So faz consultas (modos 01, 03 e 07 do OBD2): nao apaga nem altera nada no carro.
 #pragma once
 
 enum class EstadoObd { PREPARANDO, LENDO, SEM_CARRO, SEM_BLUETOOTH };

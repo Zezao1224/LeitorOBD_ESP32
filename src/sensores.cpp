@@ -11,6 +11,8 @@
 //  - Os demais seguem o pe no acelerador nesse mesmo ciclo de 12 s.
 
 #include <Arduino.h>
+#include "bluetooth.h"
+#include "logs.h"
 #include "obd.h"
 #include "sensores.h"
 #include "toque.h"
@@ -28,19 +30,26 @@ static float ruido(float amplitude) {
 
 void sensoresIniciar(FonteDados fonte) {
   fonteAtual = fonte;
-  if (fonte == FonteDados::BLUETOOTH) obdIniciar();
+  if (fonte == FonteDados::BLUETOOTH) {
+    btManterConectado();   // ja liga o Bluetooth, antes de o painel ocupar a memoria
+    obdIniciar();
+    logsNovaConexao();
+  }
   inicioMs = millis();
 }
 
 void sensoresAtualizar() {
-  if (fonteAtual == FonteDados::BLUETOOTH) obdAtualizar();
+  if (fonteAtual != FonteDados::BLUETOOTH) return;   // valor de teste nao vai para os logs
+  btManterConectado();
+  obdAtualizar();
+  logsAtualizar();
 }
 
 static const char* avisoObd() {
   switch (obdEstado()) {
     case EstadoObd::LENDO:         return noSimulador() ? "DADOS FALSOS" : "AO VIVO";   // la o adaptador e de mentira
     case EstadoObd::SEM_CARRO:     return "SEM CARRO";
-    case EstadoObd::SEM_BLUETOOTH: return "SEM BLUETOOTH";
+    case EstadoObd::SEM_BLUETOOTH: return "CONECTANDO";   // a placa fica tentando sozinha
     default:                       return "PREPARANDO";
   }
 }
