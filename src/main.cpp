@@ -20,8 +20,9 @@
 //   editor.cpp    -> a pessoa monta o proprio layout, arrastando os dados
 //   layouts.cpp   -> lista de layouts e a tela para escolher
 //   conexao.cpp   -> tela inicial: de onde vem os dados e o menu
-//   parametros.cpp-> tela de ajustes
-//   ajustes_tela.cpp -> brilho, saturacao e inversao das cores
+//   parametros.cpp-> tela AJUSTES: limites de cada dado
+//   ajustes_tela.cpp -> tela CONFIG: brilho, saturacao e inversao das cores
+//   escolha_logo.cpp -> escolha da logo da abertura, aberta pela CONFIG
 //   config.cpp    -> guarda os ajustes na memoria da placa
 //   envio.cpp     -> recebe do celular, por Wi-Fi, a imagem da abertura (a pagina fica em site_upload_foto/)
 //   imagem.cpp    -> guarda essa imagem na placa

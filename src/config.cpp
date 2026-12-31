@@ -102,7 +102,7 @@ void configCarregar() {
     Serial.printf("Limites de %s invalidos na memoria: usando os padroes\n", DADOS[i].nome);
     *t = *limitesDe(padrao, i);
   }
-  if (config.logoInicial >= NUM_LOGOS) config.logoInicial = padrao.logoInicial;
+  if (config.logoInicial != LOGO_CELULAR) config.logoInicial = LOGO_GENERICA;
 
   // Depois da conferencia: limite estragado nao apaga os layouts, nem o contrario
   config.layout = p.getUChar("layout", padrao.layout);

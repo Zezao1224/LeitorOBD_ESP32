@@ -1,11 +1,11 @@
 // Tela ENVIAR IMAGEM (320 x 240)
 //
 //  | ENVIAR IMAGEM                   |
-//  +------------------+  1 de 2      |
-//  |                  |  Aponte a    |     1 de 2: QR code que entra no Wi-Fi da placa
-//  |     QR code      |  camera...   |     2 de 2: QR code que abre a pagina
-//  |                  |              |
-//  +------------------+ [ VOLTAR ]   |
+//  | 1 de 2       +------------------+
+//  | Aponte a     |                  |     1 de 2: QR code que entra no Wi-Fi da placa
+//  | camera...    |     QR code      |     2 de 2: QR code que abre a pagina
+//  |              |                  |
+//  | [ VOLTAR ]   +------------------+
 //
 // A pagina fica na pasta site_upload_foto/ e vai junto no programa (platformio.ini).
 // Quem reduz e converte a foto e a pagina, no celular: a placa so recebe o
@@ -29,8 +29,8 @@ extern const char INDEX_HTML[] asm("_binary_site_upload_foto_index_html_start");
 extern const char ESTILO_CSS[] asm("_binary_site_upload_foto_estilo_css_start");
 extern const char PAGINA_JS[]  asm("_binary_site_upload_foto_pagina_js_start");
 
-static const Botao BT_VOLTAR = { 212, 192, 104, 44, "VOLTAR" };
-static const int16_t QR_X = 4, QR_Y = 30, QR_LADO = 204;
+static const Botao BT_VOLTAR = { 4, 192, 104, 44, "VOLTAR" };
+static const int16_t QR_X = 112, QR_Y = 30, QR_LADO = 204;
 
 static WebServer servidor(80);
 static char senha[9];                 // nova a cada vez, para so quem ve a tela entrar
@@ -66,13 +66,13 @@ static void desenharPasso(uint8_t passo) {
     { "Aponte a", "camera e entre", "no Wi-Fi", nullptr, "Senha:", senha },
     { "Aponte de", "novo e abra", "a pagina", nullptr, "Ou digite:", "192.168.4.1" },
   };
-  tft.fillRect(212, 26, 108, 162, COR_FUNDO);
+  tft.fillRect(0, 26, 110, 162, COR_FUNDO);
   tft.setTextDatum(TL_DATUM);
   tft.setTextColor(COR_OK, COR_FUNDO);
-  tft.drawString(passo == 1 ? "1 de 2" : "2 de 2", 214, 32, 4);
+  tft.drawString(passo == 1 ? "1 de 2" : "2 de 2", 6, 32, 4);
   tft.setTextColor(TFT_WHITE, COR_FUNDO);
   for (uint8_t i = 0; i < 6; i++) {
-    if (LINHAS[passo - 1][i]) tft.drawString(LINHAS[passo - 1][i], 214, 66 + i * 19, 2);
+    if (LINHAS[passo - 1][i]) tft.drawString(LINHAS[passo - 1][i], 6, 66 + i * 19, 2);
   }
 }
 

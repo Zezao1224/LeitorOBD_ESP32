@@ -1,4 +1,4 @@
-// Ajustes da propria tela: brilho, saturacao e inversao das cores.
+// Tela CONFIG: brilho, saturacao, inversao das cores e a logo da abertura.
 #pragma once
 #include <stdint.h>
 

@@ -2,14 +2,7 @@
 Converte uma imagem (PNG, JPG...) em um arquivo .h que vai dentro do firmware.
 
 Uso:
-    py tools/converter_logo.py imagens/marca/PEJO.png               -> src/marca/logo.h  (array "logo")
-    py tools/converter_logo.py imagens/marca/DS.png --nome logo2    -> src/marca/logo2.h (array "logo2")
-    py tools/converter_logo.py imagens/logo.png --pasta src/padrao  -> src/padrao/logo.h
-    py tools/converter_logo.py imagens/logo.png --max 200
-
-Pastas:
-- src/marca/  : suas logos (Peugeot, DS...). NAO vai para o GitHub (.gitignore).
-- src/padrao/ : logos provisorias, publicas. Usadas quando src/marca/ nao existe.
+    py tools/converter_logo.py imagens/obdsp2.png     -> src/padrao/obdsp2.h (array "obdsp2")
 
 - A imagem e redimensionada para caber em MAX x MAX pixels (padrao 180),
   mantendo a proporcao, e centralizada num quadrado preto de MAX x MAX.
@@ -35,9 +28,9 @@ def para_rgb565(r: int, g: int, b: int) -> int:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("imagem", help="arquivo de imagem de entrada")
-    p.add_argument("--nome", default="logo", help="nome do array e do arquivo .h (padrao: logo)")
+    p.add_argument("--nome", default="obdsp2", help="nome do array e do arquivo .h (padrao: obdsp2)")
     p.add_argument("--max", type=int, default=180, help="lado do quadrado em pixels (padrao 180, max 240)")
-    p.add_argument("--pasta", default="src/marca", help="pasta de saida (padrao: src/marca, fora do git)")
+    p.add_argument("--pasta", default="src/padrao", help="pasta de saida (padrao: src/padrao)")
     args = p.parse_args()
 
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", args.nome):

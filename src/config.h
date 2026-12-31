@@ -13,10 +13,10 @@ struct LimitesTemp {
 static const float OLEO_MAXIMO = 150.0f;
 static const float AGUA_MAXIMO = 130.0f;
 
-// Logos da abertura: 0 = generica (OBDSP2), 1 e 2 = compiladas no programa,
-// 3 = a que a pessoa mandou pelo celular (imagem.cpp)
+// Logos da abertura: a generica (OBDSP2) ou a que a pessoa mandou pelo celular (imagem.cpp).
+// O numero 3 ja esta gravado nas placas em uso: 1 e 2 eram logos que sairam.
+static const uint8_t LOGO_GENERICA = 0;
 static const uint8_t LOGO_CELULAR = 3;
-static const uint8_t NUM_LOGOS = 4;
 
 // Layouts do painel, na ordem da tabela em layouts.cpp:
 // 0 = classico, 1 = quadrados, 2 em diante = os que a pessoa monta (MEU 1, MEU 2...)
@@ -40,7 +40,7 @@ struct Config {
   LimitesTemp oleo, agua;      // tambem usados pelo CLASSICO e pelos LOGS
   LimitesTemp outros[NUM_DADOS];   // os demais dados, na posicao deles em DADOS
   uint32_t ligados;            // um bit por dado: o quadrado muda de cor?
-  uint8_t logoInicial = 0;     // qual logo aparece na abertura
+  uint8_t logoInicial = LOGO_GENERICA;     // qual logo aparece na abertura
   uint8_t layout = 0;          // qual layout o painel usa
   Peca meus[NUM_MEUS][NUM_LUGARES] = {};
 
