@@ -34,7 +34,11 @@ void configCarregar() {
   config.agua.ok      = p.getFloat("aguaOk",   padrao.agua.ok);
   config.agua.atencao = p.getFloat("aguaAten", padrao.agua.atencao);
   config.logoInicial  = p.getUChar("logo",     padrao.logoInicial);
+  config.layout       = p.getUChar("layout",   padrao.layout);
   p.end();
+
+  // Fora de configValida: um layout que nao existe nao pode apagar os outros parametros
+  if (config.layout >= NUM_LAYOUTS) config.layout = padrao.layout;
 
   if (!configValida(config)) {
     Serial.println("Parametros invalidos na memoria: usando os padroes");
@@ -57,6 +61,7 @@ void configSalvar() {
   p.putFloat("aguaOk",   config.agua.ok);
   p.putFloat("aguaAten", config.agua.atencao);
   p.putUChar("logo",     config.logoInicial);
+  p.putUChar("layout",   config.layout);
   p.end();
   Serial.println("Parametros gravados");
 }

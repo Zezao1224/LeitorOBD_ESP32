@@ -1,7 +1,8 @@
-// Painel principal (tela em paisagem, 320 x 240)
+// Painel principal (tela em paisagem, 320 x 240): o cabecalho, comum a todos
+// os layouts, e o layout CLASSICO. Os outros layouts estao em layouts.h.
 //
 //  +--------------------------------------------------+
-//  | [< CONEXAO]                           SIMULADO   |  <- cabecalho
+//  | [< CONEXAO] [LAYOUTS]                 SIMULADO   |  <- cabecalho
 //  +--------------------------------------------------+
 //  | LAMBDA                               [ IDEAL ]   |
 //  |  1.00                          AFR    14.7       |  <- cartao lambda
@@ -21,15 +22,13 @@
 #include <Arduino.h>
 #include "painel.h"
 #include "config.h"   // limites de lambda e temperatura
+#include "layouts.h"
 #include "ui.h"
 
 // ---------------------------------------------------------------------------
 // Cores e geometria
 // ---------------------------------------------------------------------------
 static const uint16_t COR_TRILHO = 0x2945;   // fundo das barras
-
-static const uint16_t COR_FRIO    = 0x5D1F;      // azul
-static const uint16_t COR_ATENCAO = TFT_YELLOW;
 
 // Posicoes dos cartoes na tela
 static const int16_t LAMBDA_X = 4,   LAMBDA_Y = 28,  LAMBDA_W = 312, LAMBDA_H = 104;
@@ -41,8 +40,9 @@ static const float LAMBDA_MIN = 0.70f, LAMBDA_MAX = 1.30f;
 static const float AR_MAXIMO = 100.0f;     // fim de escala da barra do ar
 static const float AFR_GASOLINA = 14.7f;   // lambda 1.00 = 14,7 partes de ar para 1 de gasolina
 
-// Botao do cabecalho (no canto direito fica o SIMULADO / AO VIVO)
+// Botoes do cabecalho (no canto direito fica o SIMULADO / AO VIVO, a partir de x = 192)
 static const Botao BT_CONEXAO = { 4, 2, 88, 19, "< CONEXAO" };
+static const Botao BT_LAYOUTS = { 96, 2, 76, 19, "LAYOUTS" };
 
 static TFT_eSprite sprLambda = TFT_eSprite(&tft);
 static TFT_eSprite sprTemp   = TFT_eSprite(&tft);   // reaproveitada para oleo e agua
@@ -80,13 +80,8 @@ static void desenharLambda(float lambda) {
   fundoCartao(s);
 
   // Estado da mistura
-  const char* estado;
-  uint16_t cor;
+  const Estado estado = estadoLambda(lambda);
   const bool semDado = isnan(lambda);
-  if (semDado)                          { estado = "SEM DADO"; cor = COR_ROTULO; }
-  else if (lambda < config.lambdaRica)  { estado = "RICA";  cor = COR_RICA; }
-  else if (lambda > config.lambdaPobre) { estado = "POBRE"; cor = COR_ALERTA; }
-  else                                  { estado = "IDEAL"; cor = COR_OK; }
 
   // Rotulo
   s.setTextDatum(TL_DATUM);
@@ -97,11 +92,11 @@ static void desenharLambda(float lambda) {
   char txt[8];
   if (semDado) strcpy(txt, "--");
   else         snprintf(txt, sizeof(txt), "%.2f", lambda);
-  s.setTextColor(cor);
+  s.setTextColor(estado.cor);
   s.drawString(txt, 12, 28, 7);
 
   // Lado direito: estado e AFR
-  etiqueta(s, LAMBDA_W - 10, 8, estado, cor);
+  etiqueta(s, LAMBDA_W - 10, 8, estado.nome, estado.cor);
   s.setTextColor(COR_ROTULO);
   s.drawString("AFR", 186, 46, 2);
   if (!semDado) snprintf(txt, sizeof(txt), "%.1f", lambda * AFR_GASOLINA);
@@ -142,22 +137,15 @@ static void desenharTemp(const char* nome, const LimitesTemp* lim, float maximo,
   TFT_eSprite& s = sprTemp;
   fundoCartao(s);
 
-  const char* estado;
-  uint16_t cor;
+  const Estado estado = estadoTemp(lim, tempC);
   const bool semDado = isnan(tempC);
-  if (semDado)                    { estado = "SEM DADO"; cor = COR_ROTULO; }
-  else if (!lim)                  { estado = "";        cor = COR_ROTULO; }
-  else if (tempC < lim->frio)     { estado = "FRIO";    cor = COR_FRIO; }
-  else if (tempC <= lim->ok)      { estado = "OK";      cor = COR_OK; }
-  else if (tempC <= lim->atencao) { estado = "ATENCAO"; cor = COR_ATENCAO; }
-  else                            { estado = "ALERTA";  cor = COR_ALERTA; }
 
   s.setTextDatum(TL_DATUM);
   s.setTextColor(COR_ROTULO);
   s.drawString(nome, 10, 8, 2);
   s.setTextDatum(TR_DATUM);
-  s.setTextColor(cor);
-  s.drawString(estado, TEMP_W - 10, 8, 2);
+  s.setTextColor(estado.cor);
+  s.drawString(estado.nome, TEMP_W - 10, 8, 2);
 
   // Valor: numero grande + simbolo de grau + C
   char txt[6];
@@ -173,29 +161,21 @@ static void desenharTemp(const char* nome, const LimitesTemp* lim, float maximo,
   const int16_t bx = 10, bw = TEMP_W - 20, by = 84, bh = 8;
   s.fillRoundRect(bx, by, bw, bh, 3, COR_TRILHO);
   const int16_t preenchido = semDado ? 0 : mapear(tempC, 0, maximo, 0, bw);
-  if (preenchido > 0) s.fillRoundRect(bx, by, preenchido, bh, 3, cor);
+  if (preenchido > 0) s.fillRoundRect(bx, by, preenchido, bh, 3, estado.cor);
 
   s.pushSprite(xTela, TEMP_Y);
 }
 
 // ---------------------------------------------------------------------------
-static const uint32_t RAM_DE_FOLGA = 30000;   // o Bluetooth precisa de memoria para trabalhar
-
 static bool criarSprites(uint8_t bitsDeCor) {
-  painelEncerrar();
+  classicoEncerrar();
   sprLambda.setColorDepth(bitsDeCor);
   sprTemp.setColorDepth(bitsDeCor);
   return sprLambda.createSprite(LAMBDA_W, LAMBDA_H) && sprTemp.createSprite(TEMP_W, TEMP_H) &&
          ESP.getFreeHeap() >= RAM_DE_FOLGA;
 }
 
-void painelIniciar() {
-  tft.fillScreen(COR_FUNDO);
-
-  // Cabecalho fixo
-  BT_CONEXAO.desenhar();
-  tft.drawFastHLine(0, 23, tft.width(), COR_BORDA);
-
+void classicoIniciar() {
   // As sprites ocupam RAM: 312x104 + 154x100 pixels x 2 bytes = ~95 KB
   // Com o Bluetooth ligado pode nao caber: ai usa menos cores e metade da RAM.
   if (!criarSprites(16) && !criarSprites(8)) {
@@ -204,9 +184,31 @@ void painelIniciar() {
   Serial.printf("Painel com %d bits de cor, RAM livre: %u\n", sprTemp.getColorDepth(), ESP.getFreeHeap());
 }
 
-void painelEncerrar() {
+void classicoEncerrar() {
   sprLambda.deleteSprite();
   sprTemp.deleteSprite();
+}
+
+void classicoAtualizar(const Leituras& l) {
+  desenharLambda(l.lambda);
+  if (l.simulado || !isnan(l.oleoC)) desenharTemp("OLEO", &config.oleo, OLEO_MAXIMO, l.oleoC, OLEO_X);
+  else                               desenharTemp("AR", nullptr, AR_MAXIMO, l.arC, OLEO_X);
+  desenharTemp("AGUA", &config.agua, AGUA_MAXIMO, l.aguaC, AGUA_X);
+}
+
+// ---------------------------------------------------------------------------
+// Cabecalho + layout escolhido
+// ---------------------------------------------------------------------------
+void painelIniciar() {
+  tft.fillScreen(COR_FUNDO);
+  BT_CONEXAO.desenhar();
+  BT_LAYOUTS.desenhar();
+  tft.drawFastHLine(0, 23, tft.width(), COR_BORDA);
+  LAYOUTS[config.layout].iniciar();
+}
+
+void painelEncerrar() {
+  LAYOUTS[config.layout].encerrar();
 }
 
 void painelAtualizar(const Leituras& l) {
@@ -217,13 +219,14 @@ void painelAtualizar(const Leituras& l) {
   tft.drawString(l.aviso, tft.width() - 8, 4, 2);
   tft.setTextPadding(0);
 
-  desenharLambda(l.lambda);
-  if (l.simulado || !isnan(l.oleoC)) desenharTemp("OLEO", &config.oleo, OLEO_MAXIMO, l.oleoC, OLEO_X);
-  else                               desenharTemp("AR", nullptr, AR_MAXIMO, l.arC, OLEO_X);
-  desenharTemp("AGUA", &config.agua, AGUA_MAXIMO, l.aguaC, AGUA_X);
+  LAYOUTS[config.layout].atualizar(l);
 }
 
-// A area de toque e maior que o desenho: o botao e baixo para acertar com o dedo
+// A area de toque e maior que o desenho: os botoes sao baixos para acertar com o dedo
 bool painelTocouConexao(int16_t x, int16_t y) {
-  return x < 92 && y < 40;
+  return x < 94 && y < 40;
+}
+
+bool painelTocouLayouts(int16_t x, int16_t y) {
+  return x >= 94 && x < 192 && y < 40;
 }

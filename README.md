@@ -15,7 +15,10 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
 - Conexão (tela inicial): escolha entre **Bluetooth OBD2** (procura aparelhos por perto, pede a senha
   do adaptador que você tocar e abre o painel com os dados do carro) e
   **Simulado** (valores de teste). O botão **CONEXAO** no topo do painel volta para esta tela.
-- Painel:
+- Painel, em dois layouts (botão **LAYOUTS** no topo; a escolha fica salva):
+  - **CLASSICO**: lambda em destaque, óleo e água, descritos abaixo
+  - **QUADRADOS**: 20 quadradinhos, um por dado; o que o carro não informa fica cinza, com "nao responde". Lambda, óleo e água mudam de cor pelos
+    limites da tela de parâmetros; os outros ficam neutros
   - **Lambda** em destaque, com AFR (gasolina, 14,7), estado RICA / IDEAL / POBRE e barra de 0,70 a 1,30
   - **Óleo** e **Água** em °C, com estado FRIO / OK / ATENCAO / ALERTA e barra
   - No canto: "SIMULADO" (valores de teste), "AO VIVO" (lendo o carro), "SEM CARRO" (o adaptador responde,
@@ -26,8 +29,11 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
 ## Honda Fit (dados ao vivo)
 | Dado | No painel |
 |---|---|
-| Água | Ao vivo |
-| Ar da admissão | Ao vivo, no cartão **AR** (no lugar do óleo) |
+| Água | Ao vivo, a cada ~7 s |
+| Ar da admissão | Ao vivo, a cada ~7 s; no CLASSICO, no cartão **AR** (no lugar do óleo) |
+| Rotação, velocidade, sonda (volts) | Ao vivo, a cada ~1,5 s, no layout QUADRADOS |
+| Carga, borboleta, coletor, avanço, bateria, correções de combustível | Ao vivo, a cada ~7 s, no layout QUADRADOS |
+| Tanque, lambda alvo, temperatura de fora, catalisador, pedal, consumo | A placa pergunta, mas ainda não sabemos se o Fit responde |
 | Óleo | O carro não informa pelo OBD2; o cartão OLEO volta sozinho em carros que informam |
 | Lambda | "--": o carro só tem sondas comuns, que não dão o valor exato |
 
@@ -41,7 +47,9 @@ Só é possível um aparelho por vez: desconecte o celular ou o computador do ad
 | `src/abertura.cpp` | Animação de abertura |
 | `src/sensores.cpp` | De onde vêm os valores: simulados ou do carro |
 | `src/obd.cpp` | Perguntas ao carro pelo adaptador ELM327 |
-| `src/painel.cpp` | Desenho do painel |
+| `src/painel.cpp` | Cabeçalho do painel e layout CLASSICO |
+| `src/quadrados.cpp` | Layout QUADRADOS |
+| `src/layouts.cpp` | Lista de layouts e tela para escolher; em `layouts.h`, como acrescentar um |
 | `src/conexao.cpp` | Tela de conexão: Bluetooth OBD2 ou simulado |
 | `src/bluetooth.cpp` | Busca, senha e conexão Bluetooth |
 | `src/parametros.cpp` | Tela de parâmetros |

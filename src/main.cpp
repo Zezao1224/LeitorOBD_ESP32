@@ -4,8 +4,9 @@
 //   1. Animacao de abertura (abertura.cpp)
 //   2. Tela inicial: Bluetooth OBD2 ou simulado (conexao.cpp)
 //      O botao PARAMETROS dela abre os ajustes (parametros.cpp)
-//   3. Painel com lambda e temperaturas (painel.cpp)
+//   3. Painel com os dados do carro (painel.cpp)
 //      O botao CONEXAO volta para a tela do passo 2
+//      O botao LAYOUTS troca o jeito de mostrar os dados (layouts.cpp)
 //
 // Organizacao dos arquivos:
 //   main.cpp      -> liga a tela e chama as outras partes
@@ -13,7 +14,9 @@
 //   sensores.cpp  -> de onde vem os valores (simulados ou do carro)
 //   obd.cpp       -> perguntas ao carro pelo adaptador ELM327
 //   bluetooth.cpp -> busca, senha e conexao com o adaptador
-//   painel.cpp    -> como os valores aparecem na tela
+//   painel.cpp    -> cabecalho do painel e layout CLASSICO
+//   quadrados.cpp -> layout QUADRADOS: um quadradinho por dado
+//   layouts.cpp   -> lista de layouts e a tela para escolher
 //   conexao.cpp   -> tela inicial: de onde vem os dados e botao PARAMETROS
 //   parametros.cpp-> tela de ajustes
 //   config.cpp    -> guarda os ajustes na memoria da placa
@@ -29,6 +32,7 @@
 #include "abertura.h"
 #include "sensores.h"
 #include "painel.h"
+#include "layouts.h"
 #include "toque.h"
 #include "config.h"
 #include "conexao.h"
@@ -60,10 +64,16 @@ void setup() {
 
 void loop() {
   int16_t x, y;
-  if (toqueNovo(x, y) && painelTocouConexao(x, y)) {
-    painelEncerrar();          // devolve a memoria: o Bluetooth precisa dela
-    sensoresIniciar(escolherConexao());   // de la tambem se abre a tela de parametros
-    painelIniciar();           // redesenha o painel, ja com os limites atuais
+  if (toqueNovo(x, y)) {
+    if (painelTocouConexao(x, y)) {
+      painelEncerrar();        // devolve a memoria: o Bluetooth precisa dela
+      sensoresIniciar(escolherConexao());   // de la tambem se abre a tela de parametros
+      painelIniciar();         // redesenha o painel, ja com os limites atuais
+    } else if (painelTocouLayouts(x, y)) {
+      painelEncerrar();        // antes da escolha: ainda e o layout antigo
+      escolherLayout();        // a conexao com o carro continua
+      painelIniciar();
+    }
   }
 
   sensoresAtualizar();

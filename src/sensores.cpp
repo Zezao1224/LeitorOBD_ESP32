@@ -8,6 +8,7 @@
 //  - Lambda: em marcha lenta/cruzeiro oscila em volta de 1.00 (malha fechada).
 //            A cada 12 s simula uma acelerada (mistura rica) seguida de um
 //            corte de combustivel na desaceleracao (mistura pobre).
+//  - Os demais seguem o pe no acelerador nesse mesmo ciclo de 12 s.
 
 #include <Arduino.h>
 #include "obd.h"
@@ -17,6 +18,8 @@
 static FonteDados fonteAtual = FonteDados::SIMULADO;
 static uint32_t inicioMs = 0;
 static float lambdaFiltrado = 1.0f;
+static float acelerador = 0.15f;        // 0 = pe fora, 1 = pe no fundo
+static float rotacaoFiltrada = 2000.0f;
 
 // Ruido pequeno, para os numeros nao ficarem "perfeitos demais"
 static float ruido(float amplitude) {
@@ -43,12 +46,27 @@ static const char* avisoObd() {
 }
 
 static Leituras lerCarro() {
-  const TemperaturasObd t = obdTemperaturas();
   Leituras l;
   l.lambda = NAN;      // o Fit nao informa o lambda, so rica/pobre
-  l.oleoC = t.oleo;
-  l.aguaC = t.agua;
-  l.arC = t.ar;
+  l.oleoC = obdValor(OBD_OLEO);
+  l.aguaC = obdValor(OBD_AGUA);
+  l.arC = obdValor(OBD_AR);
+  l.rotacao = obdValor(OBD_ROTACAO);
+  l.velocidade = obdValor(OBD_VELOCIDADE);
+  l.carga = obdValor(OBD_CARGA);
+  l.borboleta = obdValor(OBD_BORBOLETA);
+  l.coletor = obdValor(OBD_COLETOR);
+  l.avanco = obdValor(OBD_AVANCO);
+  l.sondaV = obdValor(OBD_SONDA);
+  l.tensao = obdValor(OBD_TENSAO);
+  l.correcaoCurta = obdValor(OBD_CORRECAO_CURTA);
+  l.correcaoLonga = obdValor(OBD_CORRECAO_LONGA);
+  l.tanque = obdValor(OBD_TANQUE);
+  l.lambdaAlvo = obdValor(OBD_LAMBDA_ALVO);
+  l.foraC = obdValor(OBD_FORA);
+  l.catalisadorC = obdValor(OBD_CATALISADOR);
+  l.pedal = obdValor(OBD_PEDAL);
+  l.consumo = obdValor(OBD_CONSUMO);
   l.aviso = avisoObd();
   l.simulado = false;
   return l;
@@ -62,7 +80,7 @@ Leituras sensoresLer() {
   Leituras l;
   l.simulado = true;
   l.aviso = "SIMULADO";
-  l.arC = NAN;
+  l.arC = 40.0f + 5.0f * sinf(t / 20.0f) + ruido(0.2f);
 
   // --- Agua: aquecimento exponencial ate 90 C ---
   l.aguaC = 90.0f - 65.0f * expf(-t / 25.0f) + 2.0f * sinf(t / 7.0f) + ruido(0.3f);
@@ -73,17 +91,39 @@ Leituras sensoresLer() {
 
   // --- Lambda ---
   const float fase = fmodf(t, 12.0f);
-  float alvo;
+  float alvo, pe = 0.15f;
   if (fase > 8.0f && fase < 9.5f) {
     alvo = 0.84f;                                     // acelerando: mistura rica
+    pe = 0.8f;
   } else if (fase >= 9.5f && fase < 10.5f) {
     alvo = 1.25f;                                     // desacelerando: corte, mistura pobre
+    pe = 0.0f;
   } else {
     alvo = 1.0f + 0.025f * sinf(t * 2.0f * PI * 1.2f); // malha fechada: oscila em volta de 1
   }
   // filtro simples: o valor "persegue" o alvo, sem saltos bruscos
   lambdaFiltrado += (alvo - lambdaFiltrado) * 0.25f;
   l.lambda = lambdaFiltrado + ruido(0.004f);
+  l.sondaV = constrain(0.45f - 10.0f * (l.lambda - 1.0f), 0.05f, 0.90f);   // rica = volts altos
+
+  // --- Motor: a rotacao demora mais que o pe; a marcha e sempre a mesma ---
+  acelerador += (pe - acelerador) * 0.25f;
+  rotacaoFiltrada += (1600.0f + 2600.0f * pe - rotacaoFiltrada) * 0.04f;
+  l.rotacao = rotacaoFiltrada + ruido(10.0f);
+  l.velocidade = rotacaoFiltrada / 40.0f;
+  l.borboleta = 10.0f + 70.0f * acelerador + ruido(0.3f);
+  l.carga = 20.0f + 75.0f * acelerador + ruido(0.5f);
+  l.coletor = 25.0f + 70.0f * acelerador + ruido(0.5f);
+  l.avanco = 28.0f - 20.0f * acelerador + ruido(0.5f);
+  l.tensao = 13.9f + ruido(0.05f);
+  l.pedal = 90.0f * acelerador;
+  l.consumo = 0.8f + 14.0f * acelerador + ruido(0.05f);
+  l.lambdaAlvo = (pe > 0.5f) ? 0.85f : 1.0f;           // pe no fundo: o carro pede mistura rica
+  l.correcaoCurta = 100.0f * (l.lambda - l.lambdaAlvo);
+  l.correcaoLonga = 2.0f;
+  l.tanque = 62.0f;
+  l.foraC = 24.0f;
+  l.catalisadorC = 600.0f - 570.0f * expf(-t / 30.0f) + 40.0f * acelerador;
 
   return l;
 }
