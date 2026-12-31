@@ -8,7 +8,11 @@ struct Dado {
   const char* unidade;
   float Leituras::*campo;
   uint8_t casas;               // casas decimais
-  const LimitesTemp* limites;  // nullptr = sem limites (o lambda tem os dele)
+  // Limites na tela de parametros (o LAMBDA tem os dele e so usa "ligado")
+  float minimo, maximo, passo; // faixa que da para ajustar e de quanto em quanto
+  bool ligado;                 // o quadrado ja nasce mudando de cor?
+  LimitesTemp padrao;          // minimo, OK ate, ATENCAO ate
+  bool baixoRuim;              // abaixo do minimo fica vermelho em vez de azul (pode faltar: false)
 };
 extern const Dado DADOS[NUM_DADOS];
 

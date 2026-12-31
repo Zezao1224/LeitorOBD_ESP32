@@ -1,22 +1,35 @@
 #include <Preferences.h>
 #include "config.h"
+#include "dados.h"
 
 Config config;
 
 // "Pasta" dos nossos dados na memoria da placa (NVS)
 static const char* PASTA = "obd";
 
-static bool tempValida(const LimitesTemp& t, float maximo) {
-  return t.frio > 0 && t.frio < t.ok && t.ok < t.atencao && t.atencao < maximo;
+LimitesTemp* limitesDe(Config& c, uint8_t dado) {
+  if (dado == 0) return nullptr;
+  if (dado == 1) return &c.oleo;
+  if (dado == 2) return &c.agua;
+  return &c.outros[dado];
+}
+
+Config::Config() : outros{}, ligados(0) {
+  for (uint8_t i = 0; i < NUM_DADOS; i++) {
+    LimitesTemp* t = limitesDe(*this, i);
+    if (t) *t = DADOS[i].padrao;
+    if (DADOS[i].ligado) ligados |= 1UL << i;
+  }
 }
 
 // Valor corrompido (NaN) tambem cai fora: qualquer comparacao com NaN da false
-bool configValida(const Config& c) {
+bool lambdaValida(const Config& c) {
   return c.lambdaRica >= 0.70f && c.lambdaRica < 1.00f &&
-         c.lambdaPobre > 1.00f && c.lambdaPobre <= 1.30f &&
-         tempValida(c.oleo, OLEO_MAXIMO) &&
-         tempValida(c.agua, AGUA_MAXIMO) &&
-         c.logoInicial < NUM_LOGOS;
+         c.lambdaPobre > 1.00f && c.lambdaPobre <= 1.30f;
+}
+
+bool limitesValidos(const LimitesTemp& t, uint8_t dado) {
+  return t.frio >= DADOS[dado].minimo && t.frio < t.ok && t.ok < t.atencao && t.atencao <= DADOS[dado].maximo;
 }
 
 bool layoutVazio(uint8_t layout) {
@@ -56,7 +69,8 @@ static bool pecasValidas(const Peca* pecas) {
 }
 
 void configCarregar() {
-  const Config padrao;
+  Config padrao;
+  config = padrao;
   Preferences p;
   p.begin(PASTA);
 
@@ -70,10 +84,25 @@ void configCarregar() {
   config.agua.ok      = p.getFloat("aguaOk",   padrao.agua.ok);
   config.agua.atencao = p.getFloat("aguaAten", padrao.agua.atencao);
   config.logoInicial  = p.getUChar("logo",     padrao.logoInicial);
-  if (!configValida(config)) {
-    Serial.println("Parametros invalidos na memoria: usando os padroes");
-    config = padrao;
+  config.ligados      = p.getUInt("ligados",   padrao.ligados);
+  // Gravacao mais curta = de antes de entrar um dado novo: ele fica com o padrao
+  const size_t tamanho = p.getBytesLength("faixas");
+  if (tamanho && tamanho <= sizeof(config.outros) && tamanho % sizeof(LimitesTemp) == 0) {
+    p.getBytes("faixas", config.outros, tamanho);
   }
+
+  // Cada um por si: um valor estragado nao leva os outros junto
+  if (!lambdaValida(config)) {
+    config.lambdaRica = padrao.lambdaRica;
+    config.lambdaPobre = padrao.lambdaPobre;
+  }
+  for (uint8_t i = 1; i < NUM_DADOS; i++) {
+    LimitesTemp* t = limitesDe(config, i);
+    if (limitesValidos(*t, i)) continue;
+    Serial.printf("Limites de %s invalidos na memoria: usando os padroes\n", DADOS[i].nome);
+    *t = *limitesDe(padrao, i);
+  }
+  if (config.logoInicial >= NUM_LOGOS) config.logoInicial = padrao.logoInicial;
 
   // Depois da conferencia: limite estragado nao apaga os layouts, nem o contrario
   config.layout = p.getUChar("layout", padrao.layout);
@@ -99,6 +128,8 @@ void configSalvar() {
   p.putFloat("aguaFrio", config.agua.frio);
   p.putFloat("aguaOk",   config.agua.ok);
   p.putFloat("aguaAten", config.agua.atencao);
+  p.putBytes("faixas",   config.outros, sizeof(config.outros));
+  p.putUInt("ligados",   config.ligados);
   p.putUChar("logo",     config.logoInicial);
   p.putUChar("layout",   config.layout);
   p.putBytes("meus",     config.meus, sizeof(config.meus));

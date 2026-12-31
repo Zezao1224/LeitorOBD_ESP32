@@ -1,55 +1,31 @@
-// Tela de parametros (320 x 240)
+// Tela de parametros (320 x 240), em tres partes:
 //
-//  [ LAMBDA ] [  OLEO  ] [  AGUA  ] [  LOGO  ]   <- abas
+//  | AJUSTES             verde = ligado |     | RPM            [ LIGADO ] |
+//  | [LAMBDA][OLEO][AGUA][ AR ][ RPM ]  |     | MINIMO       [-]  600 [+] |
+//  | [ ...  um botao para cada dado   ] | ->  | OK ate       [-] 4500 [+] |
+//  | [      LOGO      ][    VOLTAR    ] |     | ATENCAO ate  [-] 6000 [+] |
+//                                             |         [ VOLTAR ]        |
 //
-//  FRIO abaixo de      [ - ]     80 C    [ + ]
-//  OK ate              [ - ]    120 C    [ + ]   <- ate 3 linhas por aba
-//  ATENCAO ate         [ - ]    135 C    [ + ]
-//
-//                 [   VOLTAR   ]                 <- grava e sai
+// LOGO abre a escolha da logo de abertura. Grava ao sair de cada parte.
 
 #include <Arduino.h>
 #include "parametros.h"
 #include "config.h"
+#include "dados.h"
 #include "envio.h"
 #include "imagem.h"
 #include "toque.h"
 #include "ui.h"
 
 // ---------------------------------------------------------------------------
-// O que cada aba edita
-// ---------------------------------------------------------------------------
-struct Linha {
-  const char* rotulo;
-  float* valor;        // aponta direto para o campo dentro de "config"
-};
-
-enum { ABA_LAMBDA, ABA_OLEO, ABA_AGUA, ABA_LOGO, NUM_ABAS };
-static const uint8_t MAX_LINHAS = 3;
-
-// rotulo nullptr = linha vazia. A aba LOGO nao tem linhas, so os botoes.
-static const Linha LINHAS[NUM_ABAS][MAX_LINHAS] = {
-  { { "RICA abaixo de", &config.lambdaRica },
-    { "POBRE acima de", &config.lambdaPobre },
-    { nullptr, nullptr } },
-  { { "FRIO abaixo de", &config.oleo.frio },
-    { "OK ate",         &config.oleo.ok },
-    { "ATENCAO ate",    &config.oleo.atencao } },
-  { { "FRIO abaixo de", &config.agua.frio },
-    { "OK ate",         &config.agua.ok },
-    { "ATENCAO ate",    &config.agua.atencao } },
-  { { nullptr, nullptr }, { nullptr, nullptr }, { nullptr, nullptr } },
-};
-
-// ---------------------------------------------------------------------------
 // Botoes (x, y, largura, altura, texto)
 // ---------------------------------------------------------------------------
-static const Botao BT_ABAS[NUM_ABAS] = {
-  {   4, 4, 75, 38, "LAMBDA" },
-  {  83, 4, 75, 38, "OLEO" },
-  { 162, 4, 75, 38, "AGUA" },
-  { 241, 4, 75, 38, "LOGO" },
-};
+static_assert(NUM_DADOS <= 20, "a lista so tem lugar para 20 dados");
+
+static const Botao BT_LOGOS  = {   4, 196, 154, 40, "LOGO" };
+static const Botao BT_SAIR   = { 162, 196, 154, 40, "VOLTAR" };
+static const Botao BT_LIGADO = { 184, 4, 132, 38, "LIGADO" };       // o texto muda
+static const Botao BT_VOLTAR = { 80, 198, 160, 38, "VOLTAR" };
 // Na mesma ordem das logos em abertura.cpp
 static const Botao BT_LOGO[NUM_LOGOS] = {
   {   4, 80, 75, 56, "OBDSP2" },
@@ -58,36 +34,95 @@ static const Botao BT_LOGO[NUM_LOGOS] = {
   { 241, 80, 75, 56, "MINHA" },
 };
 static const Botao BT_ENVIAR = { 4, 146, 312, 42, "ENVIAR IMAGEM DO CELULAR" };
-static const Botao BT_VOLTAR = { 80, 198, 160, 38, "VOLTAR" };
 
 static const int16_t VALOR_X = 226;   // centro do numero, entre [-] e [+]
+static const uint8_t MAX_LINHAS = 3;
 
-static int16_t linhaY(uint8_t i)      { return 50 + i * 48; }
-static Botao   botaoMenos(uint8_t i)  { return { 136, linhaY(i), 48, 40, "-" }; }
-static Botao   botaoMais(uint8_t i)   { return { 268, linhaY(i), 48, 40, "+" }; }
+static Botao botaoDado(uint8_t i) {
+  return { (int16_t)(4 + (i % 5) * 63), (int16_t)(28 + (i / 5) * 42), 59, 38, DADOS[i].nome };
+}
+static int16_t linhaY(uint8_t i)    { return 50 + i * 48; }
+static Botao   botaoMenos(uint8_t i) { return { 136, linhaY(i), 48, 40, "-" }; }
+static Botao   botaoMais(uint8_t i)  { return { 268, linhaY(i), 48, 40, "+" }; }
+
+// ---------------------------------------------------------------------------
+// O que a tela de um dado edita: 2 linhas no lambda, 3 nos outros
+// ---------------------------------------------------------------------------
+static uint8_t numLinhas(uint8_t dado) { return dado == 0 ? 2 : MAX_LINHAS; }
+
+static float& valorDaLinha(uint8_t dado, uint8_t i) {
+  if (dado == 0) return i == 0 ? config.lambdaRica : config.lambdaPobre;
+  LimitesTemp* t = limitesDe(config, dado);
+  return i == 0 ? t->frio : i == 1 ? t->ok : t->atencao;
+}
+
+static bool ligado(uint8_t dado) { return config.ligados & (1UL << dado); }
 
 // ---------------------------------------------------------------------------
 // Desenho
 // ---------------------------------------------------------------------------
-static void desenharAbas(uint8_t aba) {
-  for (uint8_t i = 0; i < NUM_ABAS; i++) {
-    if (i == aba) BT_ABAS[i].desenhar(TFT_WHITE, TFT_BLACK);
-    else          BT_ABAS[i].desenhar();
+static void desenharLista() {
+  tft.fillScreen(COR_FUNDO);
+  tft.setTextDatum(TL_DATUM);
+  tft.setTextColor(TFT_WHITE, COR_FUNDO);
+  tft.drawString("AJUSTES", 8, 4, 2);
+  tft.setTextDatum(TR_DATUM);
+  tft.setTextColor(COR_OK, COR_FUNDO);
+  tft.drawString("verde = ligado", 312, 4, 2);
+  tft.drawFastHLine(0, 23, tft.width(), COR_BORDA);
+
+  for (uint8_t i = 0; i < NUM_DADOS; i++) {
+    const Botao b = botaoDado(i);
+    b.desenhar(COR_CARTAO, ligado(i) ? TFT_WHITE : COR_ROTULO);
+    if (ligado(i)) tft.fillRect(b.x + 8, b.y + b.h - 7, b.w - 16, 4, COR_OK);
+  }
+  BT_LOGOS.desenhar();
+  BT_SAIR.desenhar();
+}
+
+static void desenharLigado(uint8_t dado) {
+  Botao b = BT_LIGADO;
+  if (ligado(dado)) b.desenhar(COR_OK, TFT_BLACK);
+  else {
+    b.texto = "DESLIGADO";
+    b.desenhar(COR_CARTAO, COR_ROTULO);
   }
 }
 
 // So o numero: o fundo do texto apaga o valor antigo, sem piscar
-static void desenharValor(uint8_t aba, uint8_t i, uint16_t cor = TFT_WHITE) {
+static void desenharValor(uint8_t dado, uint8_t i, uint16_t cor = TFT_WHITE) {
   char txt[12];
-  const float v = *LINHAS[aba][i].valor;
-  if (aba == ABA_LAMBDA) snprintf(txt, sizeof(txt), "%.2f", v);
-  else                   snprintf(txt, sizeof(txt), "%.0f C", v);
+  snprintf(txt, sizeof(txt), "%.*f", DADOS[dado].casas, valorDaLinha(dado, i));
 
   tft.setTextDatum(MC_DATUM);
   tft.setTextColor(cor, COR_FUNDO);
   tft.setTextPadding(80);
   tft.drawString(txt, VALOR_X, linhaY(i) + 20, 4);
   tft.setTextPadding(0);
+}
+
+static void desenharDado(uint8_t dado) {
+  static const char* ROTULOS_LAMBDA[] = { "RICA abaixo de", "POBRE acima de" };
+  static const char* ROTULOS[] = { "MINIMO", "OK ate", "ATENCAO ate" };
+  const Dado& d = DADOS[dado];
+
+  tft.fillScreen(COR_FUNDO);
+  tft.setTextDatum(ML_DATUM);
+  tft.setTextColor(TFT_WHITE, COR_FUNDO);
+  const int16_t largura = tft.drawString(d.nome, 8, 23, 4);
+  tft.setTextColor(COR_ROTULO, COR_FUNDO);
+  tft.drawString(d.unidade, 16 + largura, 25, 2);
+  desenharLigado(dado);
+
+  for (uint8_t i = 0; i < numLinhas(dado); i++) {
+    tft.setTextDatum(ML_DATUM);
+    tft.setTextColor(COR_ROTULO, COR_FUNDO);
+    tft.drawString(dado == 0 ? ROTULOS_LAMBDA[i] : ROTULOS[i], 8, linhaY(i) + 20, 2);
+    botaoMenos(i).desenhar(COR_CARTAO, TFT_WHITE, 4);
+    botaoMais(i).desenhar(COR_CARTAO, TFT_WHITE, 4);
+    desenharValor(dado, i);
+  }
+  BT_VOLTAR.desenhar();
 }
 
 static void desenharLogos() {
@@ -98,112 +133,129 @@ static void desenharLogos() {
   }
 }
 
-// Parte do meio da tela, que muda inteira ao trocar de aba
-static void desenharConteudo(uint8_t aba) {
-  tft.fillRect(0, 44, 320, 152, COR_FUNDO);
-
-  if (aba == ABA_LOGO) {
-    tft.setTextDatum(MC_DATUM);
-    tft.setTextColor(COR_ROTULO, COR_FUNDO);
-    tft.drawString("Qual logo aparece ao ligar?", 160, 62, 2);
-    desenharLogos();
-    BT_ENVIAR.desenhar();
-    return;
-  }
-
-  for (uint8_t i = 0; i < MAX_LINHAS; i++) {
-    if (!LINHAS[aba][i].rotulo) continue;
-    tft.setTextDatum(ML_DATUM);
-    tft.setTextColor(COR_ROTULO, COR_FUNDO);
-    tft.drawString(LINHAS[aba][i].rotulo, 8, linhaY(i) + 20, 2);
-    botaoMenos(i).desenhar(COR_CARTAO, TFT_WHITE, 4);
-    botaoMais(i).desenhar(COR_CARTAO, TFT_WHITE, 4);
-    desenharValor(aba, i);
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Toques. As duas funcoes devolvem true se algum parametro mudou.
-// ---------------------------------------------------------------------------
-static bool tocouLinhas(uint8_t aba, int16_t x, int16_t y) {
-  for (uint8_t i = 0; i < MAX_LINHAS; i++) {
-    if (!LINHAS[aba][i].rotulo) continue;
-
-    int sentido = 0;
-    if (botaoMenos(i).contem(x, y)) sentido = -1;
-    if (botaoMais(i).contem(x, y))  sentido = +1;
-    if (sentido == 0) continue;
-
-    float& valor = *LINHAS[aba][i].valor;
-    const float antes = valor;
-    // Lambda anda de 0.01 em 0.01; temperatura, de 1 em 1 grau.
-    // O arredondamento evita acumular erro (0.9500001...).
-    if (aba == ABA_LAMBDA) valor = roundf(valor * 100 + sentido) / 100;
-    else                   valor = roundf(valor + sentido);
-
-    // Passou do limite ou do valor vizinho: desfaz e avisa em vermelho
-    const bool aceito = configValida(config);
-    if (!aceito) valor = antes;
-    desenharValor(aba, i, aceito ? TFT_WHITE : COR_ALERTA);
-    return aceito;
-  }
-  return false;
-}
-
-static bool tocouLogos(int16_t x, int16_t y) {
-  for (uint8_t i = 0; i < NUM_LOGOS; i++) {
-    if (i == LOGO_CELULAR && !imagemPixels()) continue;
-    if (BT_LOGO[i].contem(x, y) && config.logoInicial != i) {
-      config.logoInicial = i;
-      desenharLogos();
-      return true;
-    }
-  }
-  return false;
-}
-
-// ---------------------------------------------------------------------------
-static void desenharTela(uint8_t aba) {
+static void desenharTelaLogo() {
   tft.fillScreen(COR_FUNDO);
-  desenharAbas(aba);
-  desenharConteudo(aba);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(COR_ROTULO, COR_FUNDO);
+  tft.drawString("Qual logo aparece ao ligar?", 160, 62, 2);
+  desenharLogos();
+  BT_ENVIAR.desenhar();
   BT_VOLTAR.desenhar();
 }
 
-void mostrarParametros() {
-  uint8_t aba = ABA_LAMBDA;
+// ---------------------------------------------------------------------------
+// Ajuste de um valor
+// ---------------------------------------------------------------------------
+// Um passo para cima ou para baixo. false = recusado (fica vermelho)
+static bool passo(uint8_t dado, uint8_t i, int sentido) {
+  float& valor = valorDaLinha(dado, i);
+  const float antes = valor;
+  // O arredondamento evita acumular erro (0.9500001...)
+  valor = roundf((antes + sentido * (dado == 0 ? 0.01f : DADOS[dado].passo)) * 100) / 100;
+
+  // Passou da faixa ou do valor vizinho: desfaz e avisa em vermelho
+  const bool aceito = dado == 0 ? lambdaValida(config) : limitesValidos(*limitesDe(config, dado), dado);
+  if (!aceito) valor = antes;
+  desenharValor(dado, i, aceito ? TFT_WHITE : COR_ALERTA);
+  return aceito;
+}
+
+// Anda um passo e, com o dedo parado no botao, continua andando
+static bool segurar(const Botao& b, uint8_t dado, uint8_t i, int sentido) {
+  bool mudou = passo(dado, i, sentido);
+  uint32_t antes = millis(), espera = 400;
+  int16_t x, y;
+  while (toqueSegurando(x, y) && b.contem(x, y)) {
+    delay(10);
+    if (millis() - antes < espera) continue;
+    antes = millis();
+    espera = 80;
+    mudou |= passo(dado, i, sentido);
+  }
+  return mudou;
+}
+
+// ---------------------------------------------------------------------------
+// As duas partes de dentro. So voltam no VOLTAR.
+// ---------------------------------------------------------------------------
+static void telaDado(uint8_t dado) {
   bool mudou = false;
-  desenharTela(aba);
+  desenharDado(dado);
 
   while (true) {
     delay(10);
     int16_t x, y;
     if (!toqueNovo(x, y)) continue;
-
     if (BT_VOLTAR.contem(x, y)) break;
 
-    for (uint8_t i = 0; i < NUM_ABAS; i++) {
-      if (BT_ABAS[i].contem(x, y) && i != aba) {
-        aba = i;
-        desenharAbas(aba);
-        desenharConteudo(aba);
-      }
+    if (BT_LIGADO.contem(x, y)) {
+      config.ligados ^= 1UL << dado;
+      desenharLigado(dado);
+      mudou = true;
     }
+    for (uint8_t i = 0; i < numLinhas(dado); i++) {
+      if (botaoMenos(i).contem(x, y)) mudou |= segurar(botaoMenos(i), dado, i, -1);
+      if (botaoMais(i).contem(x, y))  mudou |= segurar(botaoMais(i), dado, i, +1);
+    }
+  }
 
-    if (aba == ABA_LOGO && BT_ENVIAR.contem(x, y)) {
+  // Grava uma vez so, na saida, e apenas se mudou algo (poupa a flash)
+  if (mudou) configSalvar();
+}
+
+static void telaLogo() {
+  bool mudou = false;
+  desenharTelaLogo();
+
+  while (true) {
+    delay(10);
+    int16_t x, y;
+    if (!toqueNovo(x, y)) continue;
+    if (BT_VOLTAR.contem(x, y)) break;
+
+    if (BT_ENVIAR.contem(x, y)) {
       if (receberImagem()) {
         config.logoInicial = LOGO_CELULAR;
         configSalvar();
         ESP.restart();         // ja mostra a imagem nova e volta sozinha para o carro
       }
-      desenharTela(aba);
+      desenharTelaLogo();
       continue;
     }
 
-    if (aba == ABA_LOGO) mudou |= tocouLogos(x, y);
-    else                 mudou |= tocouLinhas(aba, x, y);
+    for (uint8_t i = 0; i < NUM_LOGOS; i++) {
+      if (i == LOGO_CELULAR && !imagemPixels()) continue;
+      if (BT_LOGO[i].contem(x, y) && config.logoInicial != i) {
+        config.logoInicial = i;
+        desenharLogos();
+        mudou = true;
+      }
+    }
   }
 
-  // Grava uma vez so, na saida, e apenas se mudou algo (poupa a flash)
   if (mudou) configSalvar();
+}
+
+// ---------------------------------------------------------------------------
+void mostrarParametros() {
+  desenharLista();
+
+  while (true) {
+    delay(10);
+    int16_t x, y;
+    if (!toqueNovo(x, y)) continue;
+    if (BT_SAIR.contem(x, y)) return;
+
+    if (BT_LOGOS.contem(x, y)) {
+      telaLogo();
+      desenharLista();
+      continue;
+    }
+    for (uint8_t i = 0; i < NUM_DADOS; i++) {
+      if (!botaoDado(i).contem(x, y)) continue;
+      telaDado(i);
+      desenharLista();
+      break;
+    }
+  }
 }
