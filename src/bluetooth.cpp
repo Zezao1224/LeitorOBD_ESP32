@@ -5,6 +5,7 @@
 // chegam por avisos ("eventos") do ESP32, tratados em aoAvisar().
 
 #include <BluetoothSerial.h>
+#include <Preferences.h>
 #include <esp_gap_bt_api.h>
 #include "bluetooth.h"
 #include "toque.h"
@@ -29,6 +30,12 @@ static volatile bool tentando = false;   // o ESP32 ainda esta mexendo com o apa
 static volatile bool terminou = false;   // bt.connect() ja voltou
 static volatile bool cancelado = false;
 
+// O ultimo adaptador que conectou (so zeros = nenhum)
+static const char* PASTA = "bluetooth";  // na memoria da placa
+static const uint32_t PAUSA_RECONEXAO_MS = 3000;
+static uint8_t guardado[6] = {};
+static bool reconectando = false;        // tentativa sozinha, sem a pessoa pedir
+
 // ---------------------------------------------------------------------------
 // Simulador: aparelhos de mentira, um a cada 0,7 s
 // ---------------------------------------------------------------------------
@@ -52,6 +59,7 @@ static bool falsoPareado = false;
 
 // Adaptador de mentira: a agua esquenta 1 C por segundo, de 25 ate 90, e o motor
 // acelera e alivia a cada ~12 s. Sem oleo, como no Honda Fit.
+// Tem falhas guardadas: P0171 e P0420 confirmadas, P0301 pendente.
 static bool falsoConectado = false;
 static char falsaResposta[24] = "";
 static const char* falsoTexto = falsaResposta;
@@ -79,6 +87,12 @@ static void falsoResponder(const char* pergunta) {
     snprintf(falsaResposta, sizeof(falsaResposta), "410C%04X\r>", (int)(4 * (1000 + 2400 * pe)));
   } else if (!strcmp(pergunta, "0114")) {                    // rica e pobre, uma vez por segundo
     snprintf(falsaResposta, sizeof(falsaResposta), "4114%02X80\r>", segundos % 2 ? 150 : 30);
+  } else if (!strcmp(pergunta, "ATDPN")) {                   // protocolo 6 = CAN
+    strcpy(falsaResposta, "A6\r>");
+  } else if (!strcmp(pergunta, "03")) {
+    strcpy(falsaResposta, "430201710420\r>");
+  } else if (!strcmp(pergunta, "07")) {
+    strcpy(falsaResposta, "47010301\r>");
   } else if (!strcmp(pergunta, "ATRV")) {
     snprintf(falsaResposta, sizeof(falsaResposta), "13.%dV\r>", (int)(segundos / 3 % 4 + 6));
   } else {
@@ -261,9 +275,23 @@ bool btJaPareado(uint8_t i) {
   return false;
 }
 
+static const uint8_t NENHUM[6] = {};
+
+static void guardar(const uint8_t* endereco) {
+  if (memcmp(guardado, endereco, sizeof(guardado)) == 0) return;   // ja e ele: poupa a memoria
+  memcpy(guardado, endereco, sizeof(guardado));
+  Preferences p;
+  p.begin(PASTA);
+  if (p.putBytes("adaptador", guardado, sizeof(guardado)) != sizeof(guardado)) {
+    Serial.println("ERRO: nao consegui guardar o adaptador");
+  }
+  p.end();
+}
+
 bool btEsquecer(uint8_t i) {
   if (noSimulador()) {
     falsoPareado = false;
+    guardar(NENHUM);
     return true;
   }
   AparelhoBt a = btAparelho(i);
@@ -271,25 +299,21 @@ bool btEsquecer(uint8_t i) {
   if (esp_bt_gap_remove_bond_device(a.endereco) != ESP_OK) return false;
   const uint32_t inicio = millis();
   while (esquecendo && millis() - inicio < 3000) delay(10);
-  return !btJaPareado(i);   // vale o que ficou guardado, nao o que foi pedido
+  if (btJaPareado(i)) return false;   // vale o que ficou guardado, nao o que foi pedido
+  if (memcmp(guardado, a.endereco, sizeof(guardado)) == 0) guardar(NENHUM);
+  return true;
 }
 
-void btConectar(uint8_t i, const char* senhaDigitada) {
-  strlcpy(senha, senhaDigitada, sizeof(senha));
+// Comeca a conexao com o endereco que esta em "alvo"
+static void comecarConexao() {
   cancelado = false;
-  if (noSimulador()) {
-    falsoAlvo = i;
-    inicioConexao = millis();
-    return;
-  }
+  inicioConexao = millis();
+  if (noSimulador()) return;
 
   pararBusca();   // o ESP32 nao conecta enquanto procura
-  const AparelhoBt a = btAparelho(i);
-  memcpy(alvo, a.endereco, sizeof(alvo));
   senhaRecusada = false;
   terminou = false;
   tentando = true;
-  inicioConexao = millis();
   if (xTaskCreate(tarefaConectar, "conectar", 4096, nullptr, 1, &tarefa) != pdPASS) {
     tarefa = nullptr;        // faltou memoria
     tentando = false;
@@ -297,8 +321,26 @@ void btConectar(uint8_t i, const char* senhaDigitada) {
   }
 }
 
+void btConectar(uint8_t i, const char* senhaDigitada) {
+  strlcpy(senha, senhaDigitada, sizeof(senha));
+  falsoAlvo = i;
+  const AparelhoBt a = btAparelho(i);
+  memcpy(alvo, a.endereco, sizeof(alvo));
+  comecarConexao();
+}
+
 void btCancelar() {
   cancelado = true;
+}
+
+static void desligar() {
+  falsoConectado = false;
+  if (noSimulador() || !btStarted()) return;
+  pararBusca();
+  bt.end();
+  tentando = false;
+  buscando = false;
+  quantidade = 0;
 }
 
 ResultadoBt btResultado() {
@@ -308,6 +350,7 @@ ResultadoBt btResultado() {
     if (cancelado || falsoAlvo != 0) return ResultadoBt::FALHOU;
     if (!falsoPareado && strcmp(senha, "1234") != 0) return ResultadoBt::SENHA_RECUSADA;
     falsoPareado = falsoConectado = true;
+    guardar(alvo);
     return ResultadoBt::CONECTADO;
   }
 
@@ -324,13 +367,53 @@ ResultadoBt btResultado() {
   if (tarefa) vTaskDelete(tarefa);   // ja parada, sem segurar nada
   tarefa = nullptr;
   if (tentando) {            // nao acabou nunca: a proxima busca liga tudo de novo
-    btDesligar();
+    desligar();
     return ResultadoBt::FALHOU;
   }
-  if (bt.connected()) return ResultadoBt::CONECTADO;
+  if (bt.connected()) {
+    guardar(alvo);
+    return ResultadoBt::CONECTADO;
+  }
   if (!senhaRecusada) return ResultadoBt::FALHOU;
-  esp_bt_gap_remove_bond_device(alvo);   // esquece a senha antiga, se havia
+  // Esquece a senha antiga, se havia. Sozinha a placa nunca esquece: so com a pessoa na tela.
+  if (!reconectando) esp_bt_gap_remove_bond_device(alvo);
   return ResultadoBt::SENHA_RECUSADA;
+}
+
+// ---------------------------------------------------------------------------
+// Voltar sozinha ao ultimo adaptador
+// ---------------------------------------------------------------------------
+void btCarregar() {
+  Preferences p;
+  p.begin(PASTA);
+  if (p.isKey("adaptador")) p.getBytes("adaptador", guardado, sizeof(guardado));
+  p.end();
+  falsoPareado = btTemGuardado();   // so o simulador usa
+}
+
+bool btTemGuardado() { return memcmp(guardado, NENHUM, sizeof(guardado)) != 0; }
+
+bool btReconectando() { return reconectando; }
+
+void btManterConectado() {
+  static uint32_t acabouEm = 0;
+  if (reconectando) {
+    if (btResultado() == ResultadoBt::CONECTANDO) return;
+    reconectando = false;
+    acabouEm = millis();
+    return;
+  }
+  if (btConectado() || !btTemGuardado()) return;
+  if (acabouEm && millis() - acabouEm < PAUSA_RECONEXAO_MS) return;
+  if (!noSimulador() && !ligar()) {
+    Serial.println("ERRO: nao consegui ligar o Bluetooth");
+    acabouEm = millis();
+    return;
+  }
+  memcpy(alvo, guardado, sizeof(alvo));
+  falsoAlvo = 0;
+  reconectando = true;
+  comecarConexao();
 }
 
 bool btConectado() {
@@ -348,11 +431,10 @@ int btLer() {
 }
 
 void btDesligar() {
-  falsoConectado = false;
-  if (noSimulador() || !btStarted()) return;
-  pararBusca();
-  bt.end();
-  tentando = false;
-  buscando = false;
-  quantidade = 0;
+  if (reconectando) {        // nao da para desligar no meio de uma tentativa
+    btCancelar();
+    while (btResultado() == ResultadoBt::CONECTANDO) delay(10);
+    reconectando = false;
+  }
+  desligar();
 }

@@ -16,6 +16,8 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
   do adaptador que você tocar e abre o painel com os dados do carro) e
   **Simulado** (valores de teste). Durante o "Conectando...", **VOLTAR** cancela e mostra a lista de novo. Aparelhos já
   pareados têm o botão **ESQUECER**, que apaga a senha guardada. O botão **CONEXAO** no topo do painel volta para esta tela.
+  - A placa lembra o último adaptador: ao ligar, abre direto no painel e conecta nele sozinha. Se a conexão cair, tenta de
+    novo até conseguir. **ESQUECER** desfaz isso.
 - Painel, em dois layouts (botão **LAYOUTS** no topo; a escolha fica salva):
   - **CLASSICO**: lambda em destaque, óleo e água, descritos abaixo
   - **QUADRADOS**: 20 quadradinhos, um por dado; o que o carro não informa fica cinza, com "nao responde". Lambda, óleo e água mudam de cor pelos
@@ -24,12 +26,16 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
     grade (até 12). Arraste entre os lugares para trocar, ou para fora da grade para tirar. Puxe o canto de baixo,
     à direita, para mudar o tamanho: quadrado maior que um lugar ganha um gráfico de linha dos últimos 2 minutos.
     **VOLTAR** salva; **EDITAR** muda o layout atual depois
+- Logs (botão **LOGS** no topo do painel e na tela inicial): os últimos 50 erros e avisos, guardados na placa mesmo desligada.
+  - Erros: códigos de falha do carro (modos 03 e 07 do OBD2), lidos ao conectar e a cada minuto. A placa só lê, nunca apaga
+  - Avisos: água ou óleo em ATENCAO ou ALERTA, e queda da conexão
+  - A placa não tem relógio: "Lig. 12  03:25" é a 12ª ligação que anotou algo, 3 min 25 s depois de ligar
 - O layout também é escolhido na tela inicial, no botão **LAYOUT**
 - No painel:
   - **Lambda** em destaque (CLASSICO), com AFR (gasolina, 14,7), estado RICA / IDEAL / POBRE e barra de 0,70 a 1,30
   - **Óleo** e **Água** em °C, com estado FRIO / OK / ATENCAO / ALERTA e barra
   - No canto: "SIMULADO" (valores de teste), "AO VIVO" (lendo o carro), "SEM CARRO" (o adaptador responde,
-    mas o carro não: ligue a chave) ou "SEM BLUETOOTH" (a conexão caiu: toque em **CONEXAO** e escolha de novo)
+    mas o carro não: ligue a chave) ou "CONECTANDO" (procurando o último adaptador)
 - Parâmetros (botão **PARAMETROS** na tela inicial, embaixo das opções de conexão): limites de lambda, óleo e água, e qual
   logo aparece na abertura (OBDSP2, LOGO 1 ou LOGO 2). Fica salvo na memória da placa ao tocar em **VOLTAR**.
 
@@ -63,6 +69,7 @@ Só é possível um aparelho por vez: desconecte o celular ou o computador do ad
 | `src/bluetooth.cpp` | Busca, senha e conexão Bluetooth |
 | `src/parametros.cpp` | Tela de parâmetros |
 | `src/config.h` / `config.cpp` | Valores padrão dos parâmetros e gravação na memória |
+| `src/logs.cpp` | Erros e avisos do carro: guarda e mostra |
 | `src/toque.cpp` | Leitura do toque (placa real e simulador) |
 | `src/ui.h` | Cores e botão comuns a todas as telas |
 

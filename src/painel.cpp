@@ -2,7 +2,7 @@
 // os layouts, e o layout CLASSICO. Os outros layouts estao em layouts.h.
 //
 //  +--------------------------------------------------+
-//  | [< CONEXAO] [LAYOUTS]                 SIMULADO   |  <- cabecalho
+//  | [< CONEXAO] [LAYOUTS] [LOGS]          SIMULADO   |  <- cabecalho
 //  +--------------------------------------------------+
 //  | LAMBDA                               [ IDEAL ]   |
 //  |  1.00                          AFR    14.7       |  <- cartao lambda
@@ -41,9 +41,10 @@ static const float LAMBDA_MIN = 0.70f, LAMBDA_MAX = 1.30f;
 static const float AR_MAXIMO = 100.0f;     // fim de escala da barra do ar
 static const float AFR_GASOLINA = 14.7f;   // lambda 1.00 = 14,7 partes de ar para 1 de gasolina
 
-// Botoes do cabecalho (no canto direito fica o SIMULADO / AO VIVO, a partir de x = 192)
-static const Botao BT_CONEXAO = { 4, 2, 88, 19, "< CONEXAO" };
-static const Botao BT_LAYOUTS = { 96, 2, 76, 19, "LAYOUTS" };
+// Botoes do cabecalho (no canto direito fica o SIMULADO / AO VIVO, a partir de x = 204)
+static const Botao BT_CONEXAO = { 4, 2, 80, 19, "< CONEXAO" };
+static const Botao BT_LAYOUTS = { 88, 2, 66, 19, "LAYOUTS" };
+static const Botao BT_LOGS    = { 158, 2, 44, 19, "LOGS" };
 
 static TFT_eSprite sprLambda = TFT_eSprite(&tft);
 static TFT_eSprite sprTemp   = TFT_eSprite(&tft);   // reaproveitada para oleo e agua
@@ -204,6 +205,7 @@ void painelIniciar() {
   tft.fillScreen(COR_FUNDO);
   BT_CONEXAO.desenhar();
   BT_LAYOUTS.desenhar();
+  BT_LOGS.desenhar();
   tft.drawFastHLine(0, 23, tft.width(), COR_BORDA);
   LAYOUTS[config.layout].iniciar();
 }
@@ -216,7 +218,7 @@ void painelAtualizar(const Leituras& l) {
   // De onde vem os dados, no canto do cabecalho (verde = lendo o carro)
   tft.setTextDatum(TR_DATUM);
   tft.setTextColor(strcmp(l.aviso, "AO VIVO") == 0 ? COR_OK : COR_RICA, COR_FUNDO);
-  tft.setTextPadding(120);
+  tft.setTextPadding(108);
   tft.drawString(l.aviso, tft.width() - 8, 4, 2);
   tft.setTextPadding(0);
 
@@ -226,9 +228,13 @@ void painelAtualizar(const Leituras& l) {
 
 // A area de toque e maior que o desenho: os botoes sao baixos para acertar com o dedo
 bool painelTocouConexao(int16_t x, int16_t y) {
-  return x < 94 && y < 40;
+  return x < 86 && y < 40;
 }
 
 bool painelTocouLayouts(int16_t x, int16_t y) {
-  return x >= 94 && x < 192 && y < 40;
+  return x >= 86 && x < 156 && y < 40;
+}
+
+bool painelTocouLogs(int16_t x, int16_t y) {
+  return x >= 156 && x < 212 && y < 40;
 }

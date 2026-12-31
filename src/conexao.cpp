@@ -10,7 +10,7 @@
 //  | (>)  SIMULADO             |    | Ja pareado     [ESQUECER] |
 //  |      Valores de teste     |    +---------------------------+
 //  +---------------------------+    | VOLTAR | BUSCAR  |  MAIS  |
-//  | PARAMETROS | LAYOUT: ...  |    +---------------------------+
+//  |PARAMETROS|LOGS|LAYOUT: ..|    +---------------------------+
 //  +---------------------------+
 //
 // Ao tocar em um aparelho novo, um teclado numerico pede a senha dele.
@@ -21,6 +21,7 @@
 #include "bluetooth.h"
 #include "conexao.h"
 #include "layouts.h"
+#include "logs.h"
 #include "parametros.h"
 #include "toque.h"
 #include "ui.h"
@@ -30,8 +31,9 @@ static const uint16_t COR_BLUETOOTH = 0x5D1F;   // azul
 //                                    x    y    w    h
 static const Botao OPCAO_BLUETOOTH  = {  4,  28, 312,  80, "BLUETOOTH OBD2" };
 static const Botao OPCAO_SIMULADO   = {  4, 112, 312,  80, "SIMULADO" };
-static const Botao BOTAO_PARAMETROS = {  4, 196, 154,  40, "PARAMETROS" };
-static const Botao BOTAO_LAYOUT     = { 162, 196, 154, 40, "" };   // o texto diz qual e o atual
+static const Botao BOTAO_PARAMETROS = {  4, 196,  98,  40, "PARAMETROS" };
+static const Botao BOTAO_LOGS       = { 106, 196, 62,  40, "LOGS" };
+static const Botao BOTAO_LAYOUT     = { 172, 196, 144, 40, "" };   // o texto diz qual e o atual
 static const Botao BOTAO_VOLTAR     = {  4, 192, 312,  44, "VOLTAR" };
 
 // Embaixo da lista de aparelhos
@@ -92,6 +94,7 @@ static void desenharOpcoes() {
   desenharOpcao(OPCAO_SIMULADO, "Valores de teste, sem o carro");
   tft.fillTriangle(30, 134, 30, 170, 54, 152, COR_RICA);   // simbolo de "play"
   BOTAO_PARAMETROS.desenhar();
+  BOTAO_LOGS.desenhar();
   char txt[24];
   snprintf(txt, sizeof(txt), "LAYOUT: %s", LAYOUTS[config.layout].nome);
   Botao layout = BOTAO_LAYOUT;
@@ -339,6 +342,7 @@ static bool telaBluetooth() {
 }
 
 FonteDados escolherConexao() {
+  if (btReconectando()) mensagem("Adaptador OBD2", "Cancelando...", COR_RICA, "Pode levar alguns segundos");
   btDesligar();              // larga a conexao anterior, se havia
   desenharOpcoes();
   while (true) {
@@ -351,6 +355,10 @@ FonteDados escolherConexao() {
       }
       if (BOTAO_PARAMETROS.contem(x, y)) {
         mostrarParametros();   // so volta ao tocar em VOLTAR
+        desenharOpcoes();
+      }
+      if (BOTAO_LOGS.contem(x, y)) {
+        mostrarLogs();
         desenharOpcoes();
       }
       if (BOTAO_LAYOUT.contem(x, y)) {

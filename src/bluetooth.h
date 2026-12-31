@@ -28,6 +28,12 @@ void btConectar(uint8_t i, const char* senha);
 ResultadoBt btResultado();
 void btCancelar();
 
+// O ultimo adaptador que conectou fica guardado, e a placa volta a ele sozinha
+void btCarregar();                   // uma vez, ao ligar a placa
+bool btTemGuardado();
+void btManterConectado();            // chamar sempre: se nao esta conectado, tenta de novo
+bool btReconectando();               // no meio de uma dessas tentativas?
+
 // Depois de conectado: conversa com o adaptador (usado por obd.cpp)
 bool btConectado();
 void btEscrever(const char* texto);

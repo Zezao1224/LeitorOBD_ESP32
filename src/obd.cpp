@@ -11,9 +11,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include "bluetooth.h"
+#include "logs.h"
 #include "obd.h"
 
-// Mandados uma vez, na ordem. O ultimo procura o carro e pode demorar.
+// Mandados uma vez, na ordem
 static const char* const PREPARO[] = {
   "ATZ",     // reinicia o adaptador
   "ATE0",    // nao repetir o que mandamos
@@ -21,9 +22,11 @@ static const char* const PREPARO[] = {
   "ATS0",    // sem espacos nas respostas
   "ATH0",    // sem cabecalhos
   "ATSP0",   // descobre sozinho o protocolo do carro
-  "0100",    // o carro esta ai?
+  "0100",    // o carro esta ai? Pode demorar
+  "ATDPN",   // qual protocolo achou? "A6" = automatico, 6
 };
 static const uint8_t NUM_PREPARO = sizeof(PREPARO) / sizeof(PREPARO[0]);
+static const uint8_t PROCURA_CARRO = NUM_PREPARO - 2;
 
 struct Consulta {
   const char* pergunta;
@@ -71,6 +74,9 @@ static const uint32_t ESPERA_MS = 3000;
 static const uint32_t ESPERA_CARRO_MS = 20000;  // testar todos os protocolos demora
 static const uint8_t  MAX_FALHAS = 4;           // seguidas, antes de recomecar do zero
 
+// Codigos de falha: 03 = confirmados, 07 = pendentes. So leitura: o 04, que apaga, nunca e mandado.
+static const uint32_t INTERVALO_ERROS_MS = 60000;
+
 static EstadoObd estado = EstadoObd::PREPARANDO;
 static uint8_t passo = 0;                       // no PREPARO e, depois dele, nas consultas
 static uint8_t vez = 0;                         // posicao na ORDEM
@@ -79,7 +85,11 @@ static uint8_t falhas = 0;
 static bool preparado = false, esperando = false;
 static uint32_t ultimaResposta = 0;             // do carro, nao do adaptador
 static uint32_t enviadoEm = 0, pausaDesde = 0, pausaMs = 0;
-static char resposta[96];
+static char protocolo = '?';                    // 1 a 5 = antigos, 6 a 9 = CAN
+static uint8_t modoErros = 0;                   // 3 ou 7 enquanto pergunta os codigos de falha
+static uint8_t errosMudos = 0;                  // vezes seguidas em que o adaptador nem respondeu
+static uint32_t errosEm = 0;
+static char resposta[256];                      // da para uns 50 codigos de falha
 static uint8_t tamanho = 0;
 
 static void pausar(uint32_t ms) {
@@ -90,18 +100,18 @@ static void pausar(uint32_t ms) {
 static void recomecar() {
   estado = EstadoObd::PREPARANDO;
   preparado = esperando = false;
-  passo = falhas = 0;
+  passo = falhas = modoErros = 0;
   for (Consulta& c : consultas) c.tentativas = 0;
   pausar(500);
 }
 
-static bool procurandoCarro() { return !preparado && passo == NUM_PREPARO - 1; }
+static bool procurandoCarro() { return !preparado && passo == PROCURA_CARRO; }
 
 static void enviar() {
   while (btLer() >= 0) {}        // joga fora sobras da resposta anterior
   tamanho = 0;
   resposta[0] = '\0';
-  btEscrever(preparado ? consultas[passo].pergunta : PREPARO[passo]);
+  btEscrever(!preparado ? PREPARO[passo] : modoErros == 3 ? "03" : modoErros == 7 ? "07" : consultas[passo].pergunta);
   btEscrever("\r");
   enviadoEm = millis();
   esperando = true;
@@ -158,6 +168,59 @@ static bool lerValor(uint8_t dado, float& valor) {
   }
 }
 
+// Le ate "faltam" codigos (2 bytes cada) e desconta os lidos. Um codigo pode
+// comecar em uma linha e acabar na outra: "meio" guarda o primeiro byte (-1 = nenhum).
+static void lerCodigos(const char* p, int& faltam, int& meio) {
+  int b;
+  while (faltam > 0 && (b = lerByte(p)) >= 0) {
+    p += 2;
+    if (meio < 0) {
+      meio = b;
+      continue;
+    }
+    const uint16_t codigo = meio * 256 + b;
+    meio = -1;
+    faltam--;
+    if (codigo) logsErro(codigo, modoErros == 7);   // 0000 = lugar vazio
+  }
+}
+
+// Uma linha por modulo do carro (a resposta do modo 03 comeca com 43; a do 07, com 47):
+//   CAN:     "43 02 0171 0420"     02 = quantos codigos vem
+//            "00A" "0:430401710300" "1:04200301000000"   nao coube: vem em partes
+//   Antigos: "43 0171 0420 0000"   sempre 3, completados com 0000
+static void lerErros() {
+  const bool can = protocolo >= '6';
+  const char* inicio = modoErros == 3 ? "43" : "47";
+  int faltam = 0, meio = -1, proxima = 1;   // da resposta em partes
+  bool misturado = false;   // partes de dois modulos: nao da para saber de quem e cada uma
+
+  for (const char* p = strtok(resposta, "\r"); p; p = strtok(nullptr, "\r")) {
+    const bool parte = p[1] == ':';
+    if (parte && p[0] != '0') {
+      if (hex(p[0]) != proxima++) misturado = true;
+      if (!misturado) lerCodigos(p + 2, faltam, meio);
+      continue;
+    }
+    if (parte) p += 2;
+    if (strncmp(p, inicio, 2) != 0) continue;   // "NODATA", o tamanho "00A"...
+    p += 2;
+    int quantos = 3, metade = -1;
+    if (can) {
+      quantos = lerByte(p);
+      if (quantos < 0) continue;
+      p += 2;
+    }
+    lerCodigos(p, quantos, metade);
+    if (parte) {
+      if (faltam > 0) misturado = true;
+      faltam = quantos;
+      meio = metade;
+      proxima = 1;
+    }
+  }
+}
+
 // A rotacao nunca e descartada (todo carro com OBD2 tem): e ela que
 // percebe a chave desligada, mesmo se nada mais tiver respondido.
 static bool existe(uint8_t dado) {
@@ -177,15 +240,21 @@ static void proximaConsulta() {
 
 static void tratarPreparo(bool chegou) {
   if (!procurandoCarro()) {
-    if (chegou) passo++;
-    else recomecar();
-    return;
-  }
-  if (strstr(resposta, "4100")) {
+    if (!chegou) {
+      recomecar();
+      return;
+    }
+    if (++passo < NUM_PREPARO) return;
+    const char* linha = strtok(resposta, "\r");       // a do ATDPN
+    protocolo = linha ? linha[strlen(linha) - 1] : '?';
     preparado = true;
     vez = falhas = 0;
     passo = ORDEM[0];
     estado = EstadoObd::LENDO;
+    return;
+  }
+  if (strstr(resposta, "4100")) {
+    passo++;
     return;
   }
   if (!chegou) recomecar();
@@ -219,7 +288,27 @@ static void tratarConsulta(bool chegou) {
   proximaConsulta();
 }
 
+// Sem falhas, alguns carros respondem "NO DATA": e normal, nao conta como problema
+static void tratarErros(bool chegou) {
+  if (!chegou) {
+    errosMudos++;
+    recomecar();
+    return;
+  }
+  errosMudos = 0;
+  lerErros();
+  modoErros = modoErros == 3 ? 7 : 0;
+}
+
+// Insistir com um adaptador que trava nesta pergunta derrubaria a leitura toda hora
+static bool horaDosErros() {
+  return protocolo >= '1' && protocolo <= '9' && errosMudos < MAX_TENTATIVAS &&
+         millis() - errosEm >= INTERVALO_ERROS_MS;
+}
+
 void obdIniciar() {
+  errosEm = millis() - INTERVALO_ERROS_MS;   // a primeira vez e logo depois de conectar
+  errosMudos = 0;
   for (Consulta& c : consultas) c.lido = false;
   recomecar();
 }
@@ -229,9 +318,14 @@ void obdAtualizar() {
     estado = EstadoObd::SEM_BLUETOOTH;
     return;
   }
+  if (estado == EstadoObd::SEM_BLUETOOTH) obdIniciar();   // a conexao voltou: comeca do zero
   if (!esperando) {
     if (millis() - pausaDesde >= pausaMs) {
       pausaMs = 0;
+      if (preparado && !modoErros && horaDosErros()) {
+        modoErros = 3;
+        errosEm = millis();
+      }
       enviar();
     }
     return;
@@ -241,7 +335,7 @@ void obdAtualizar() {
   int c;
   while (!chegou && (c = btLer()) >= 0) {
     if (c == '>') chegou = true;
-    else if (c > ' ' && tamanho < sizeof(resposta) - 1) {
+    else if ((c > ' ' || c == '\r') && tamanho < sizeof(resposta) - 1) {
       resposta[tamanho++] = c;
       resposta[tamanho] = '\0';
     }
@@ -249,8 +343,9 @@ void obdAtualizar() {
   if (!chegou && millis() - enviadoEm < (procurandoCarro() ? ESPERA_CARRO_MS : ESPERA_MS)) return;
 
   esperando = false;
-  if (preparado) tratarConsulta(chegou);
-  else           tratarPreparo(chegou);
+  if (!preparado)     tratarPreparo(chegou);
+  else if (modoErros) tratarErros(chegou);
+  else                tratarConsulta(chegou);
 }
 
 EstadoObd obdEstado() { return estado; }
