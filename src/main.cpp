@@ -3,7 +3,7 @@
 // Ao ligar:
 //   1. Animacao de abertura (abertura.cpp)
 //   2. Tela inicial: Bluetooth OBD2 ou simulado (conexao.cpp)
-//      O botao PARAMETROS dela abre os ajustes (parametros.cpp)
+//      O quadrado AJUSTES dela abre os parametros (parametros.cpp)
 //   3. Painel com os dados do carro (painel.cpp)
 //      O botao CONEXAO volta para a tela do passo 2
 //      O botao LAYOUTS troca o jeito de mostrar os dados (layouts.cpp)
@@ -19,7 +19,7 @@
 //   dados.cpp     -> lista dos dados que aparecem nos quadrados e o historico deles
 //   editor.cpp    -> a pessoa monta o proprio layout, arrastando os dados
 //   layouts.cpp   -> lista de layouts e a tela para escolher
-//   conexao.cpp   -> tela inicial: de onde vem os dados e botao PARAMETROS
+//   conexao.cpp   -> tela inicial: de onde vem os dados e o menu
 //   parametros.cpp-> tela de ajustes
 //   config.cpp    -> guarda os ajustes na memoria da placa
 //   envio.cpp     -> recebe do celular, por Wi-Fi, a imagem da abertura (a pagina fica em site_upload_foto/)
