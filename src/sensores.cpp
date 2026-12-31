@@ -22,6 +22,10 @@ static uint32_t inicioMs = 0;
 static float lambdaFiltrado = 1.0f;
 static float acelerador = 0.15f;        // 0 = pe fora, 1 = pe no fundo
 static float rotacaoFiltrada = 2000.0f;
+static bool temTurbo = false;
+
+static const float AR_KPA = 101.3f;     // ao nivel do mar, para carro que nao informa o ar de fora
+static const float TURBO_MINIMO = 0.15f;   // em kg/cm2; motor sem turbo nao chega nisso
 
 // Ruido pequeno, para os numeros nao ficarem "perfeitos demais"
 static float ruido(float amplitude) {
@@ -35,6 +39,7 @@ void sensoresIniciar(FonteDados fonte) {
     obdIniciar();
     logsNovaConexao();
   }
+  temTurbo = false;      // pode ser outro carro
   inicioMs = millis();
 }
 
@@ -54,6 +59,13 @@ static const char* avisoObd() {
   }
 }
 
+// O mesmo valor de um manometro de turbo: 0 = ar de fora, 1 kg/cm2 = 98,07 kPa acima dele
+static void calcularTurbo(Leituras& l, float arKpa) {
+  l.turbo = (l.coletor - (isnan(arKpa) ? AR_KPA : arKpa)) / 98.07f;   // sem o coletor, continua NAN
+  if (l.turbo > TURBO_MINIMO) temTurbo = true;
+  l.temTurbo = temTurbo;
+}
+
 static Leituras lerCarro() {
   Leituras l;
   l.lambda = NAN;      // o Fit nao informa o lambda, so rica/pobre
@@ -65,6 +77,7 @@ static Leituras lerCarro() {
   l.carga = obdValor(OBD_CARGA);
   l.borboleta = obdValor(OBD_BORBOLETA);
   l.coletor = obdValor(OBD_COLETOR);
+  calcularTurbo(l, obdValor(OBD_AR_FORA_KPA));
   l.avanco = obdValor(OBD_AVANCO);
   l.sondaV = obdValor(OBD_SONDA);
   l.tensao = obdValor(OBD_TENSAO);
@@ -122,7 +135,8 @@ Leituras sensoresLer() {
   l.velocidade = rotacaoFiltrada / 40.0f;
   l.borboleta = 10.0f + 70.0f * acelerador + ruido(0.3f);
   l.carga = 20.0f + 75.0f * acelerador + ruido(0.5f);
-  l.coletor = 25.0f + 70.0f * acelerador + ruido(0.5f);
+  l.coletor = 25.0f + 210.0f * acelerador + ruido(0.5f);   // motor turbo: chega a ~0,9 kg/cm2
+  calcularTurbo(l, AR_KPA);
   l.avanco = 28.0f - 20.0f * acelerador + ruido(0.5f);
   l.tensao = 13.9f + ruido(0.05f);
   l.pedal = 90.0f * acelerador;

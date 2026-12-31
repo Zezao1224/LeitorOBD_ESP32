@@ -15,6 +15,7 @@ struct Dado {
   bool baixoRuim;              // abaixo do minimo fica vermelho em vez de azul (pode faltar: false)
 };
 extern const Dado DADOS[NUM_DADOS];
+static const uint8_t DADO_COLETOR = 8, DADO_TURBO = 20;   // posicao deles na tabela
 
 // Historico: um valor por segundo, os ultimos 2 minutos. Guardado como inteiro
 // (0.98 com 2 casas vira 98) para gastar menos memoria: ~5 KB ao todo.

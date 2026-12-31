@@ -9,7 +9,7 @@ nem muda nada no carro.
   <img src="docs/telas/meu-layout.png" width="400" alt="Painel montado pela pessoa, com graficos de lambda, RPM e velocidade">
 </p>
 
-- 20 dados do carro, com **limites e cores** para cada um
+- 21 dados do carro, com **limites e cores** para cada um
 - Painel pronto ou **montado por você**, arrastando os quadrados, com gráfico dos últimos 2 minutos
 - **Códigos de falha** do carro e avisos guardados na placa
 - Reconecta sozinha ao último adaptador
@@ -80,7 +80,7 @@ Em cima ficam os botões **CONEXAO** (volta ao menu), **LAYOUTS** e **LOGS**. No
 | CLASSICO | QUADRADOS |
 |---|---|
 | <img src="docs/telas/classico.png" width="400" alt="Layout CLASSICO: lambda em destaque, oleo e agua"> | <img src="docs/telas/quadrados.png" width="400" alt="Layout QUADRADOS: vinte dados, coloridos conforme os limites"> |
-| Lambda em destaque, com AFR (gasolina, 14,7) e estado RICA / IDEAL / POBRE; óleo e água com FRIO / OK / ATENCAO / ALERTA | Os 20 dados de uma vez. O que o carro não informa fica apagado, com "nao responde" |
+| Lambda em destaque, com AFR (gasolina, 14,7) e estado RICA / IDEAL / POBRE; óleo e água com FRIO / OK / ATENCAO / ALERTA | 20 dados de uma vez; em carro turbo, **TURBO** entra no lugar de **COLET.** O que o carro não informa fica apagado, com "nao responde" |
 
 ### Layouts: monte o seu
 | Escolher | Montar |
@@ -94,10 +94,22 @@ Além dos dois prontos, dá para montar quatro (**MEU 1** a **MEU 4**). Toque em
 
 **VOLTAR** salva. Depois, **EDITAR** muda o layout atual.
 
+### Turbo: o manômetro
+| Com outros dados | Tela cheia |
+|---|---|
+| <img src="docs/telas/turbo.png" width="400" alt="Manometro do turbo grande, manometro pequeno e o quadrado so com o numero"> | <img src="docs/telas/turbo-tela-cheia.png" width="400" alt="Manometro do turbo na tela toda"> |
+
+- Em **LAYOUTS → CRIAR**, coloque o **TURBO** na grade. Com um lugar só, ele mostra o número; maior que isso, vira um manômetro
+- O valor é a pressão do coletor menos a do ar de fora, em **kg/cm² (quilo)**. Negativo é vácuo, normal com o pé fora
+- O arco usa os limites do TURBO em **AJUSTES**: verde até 1,0, amarelo até 1,2 e vermelho acima. São só um ponto de partida: confira os do seu motor
+- O carro responde cerca de uma vez por segundo, então um pico muito rápido pode não aparecer
+- Muitos carros só informam até 255 kPa no coletor: cerca de 1,5 kg/cm² de turbo ao nível do mar
+- Ainda não foi testado em um carro turbo. Se o carro não informar a pressão do ar de fora, a placa usa a do nível do mar, e em cidade alta o valor sai um pouco menor que o real
+
 ### Ajustes: limites e cores
 | Lista | Um dado |
 |---|---|
-| <img src="docs/telas/ajustes.png" width="400" alt="Tela AJUSTES, com os vinte dados; os ligados tem uma marca verde"> | <img src="docs/telas/limites.png" width="400" alt="Limites do RPM: minimo 600, OK ate 4500, ATENCAO ate 6000"> |
+| <img src="docs/telas/ajustes.png" width="400" alt="Tela AJUSTES, com os 21 dados; os ligados tem uma marca verde"> | <img src="docs/telas/limites.png" width="400" alt="Limites do RPM: minimo 600, OK ate 4500, ATENCAO ate 6000"> |
 
 | Valor | Cor do quadrado |
 |---|---|
@@ -156,8 +168,9 @@ A placa não tem relógio, então a hora é o tempo desde que ela ligou:
 |---|---|
 | Água | Ao vivo, a cada ~7 s |
 | Ar da admissão | Ao vivo, a cada ~7 s; no CLASSICO, no cartão **AR** (no lugar do óleo) |
-| Rotação, velocidade, sonda (volts) | Ao vivo, a cada ~1,5 s, no layout QUADRADOS |
-| Carga, borboleta, coletor, avanço, bateria, correções de combustível | Ao vivo, a cada ~7 s, no layout QUADRADOS |
+| Rotação, velocidade, sonda (volts) | Ao vivo, a cada ~2 s, no layout QUADRADOS |
+| Coletor | Ao vivo, a cada ~1 s, no layout QUADRADOS |
+| Carga, borboleta, avanço, bateria, correções de combustível | Ao vivo, a cada ~7 s, no layout QUADRADOS |
 | Tanque, lambda alvo, temperatura de fora, catalisador, pedal, consumo | A placa pergunta, mas ainda não sabemos se o Fit responde |
 | Óleo | O carro não informa pelo OBD2; o cartão OLEO volta sozinho em carros que informam |
 | Lambda | "--": o carro só tem sondas comuns, que não dão o valor exato |
@@ -197,6 +210,7 @@ O que é diferente no simulador:
 | `src/obd.cpp` | Perguntas ao carro pelo adaptador ELM327 |
 | `src/painel.cpp` | Cabeçalho do painel e layout CLASSICO |
 | `src/quadrados.cpp` | Quadrados e gráficos: layout QUADRADOS e os montados pela pessoa |
+| `src/manometro.cpp` | Manômetro do TURBO, com o ponteiro animado |
 | `src/dados.cpp` | Lista dos dados dos quadrados e histórico dos últimos 2 minutos |
 | `src/editor.cpp` | Editor de layouts: arrastar e soltar |
 | `src/layouts.cpp` | Lista de layouts e tela para escolher; em `layouts.h`, como acrescentar um |
