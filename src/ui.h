@@ -6,9 +6,14 @@ static const uint16_t COR_FUNDO  = TFT_BLACK;
 static const uint16_t COR_CARTAO = 0x18E3;   // cinza azulado escuro
 static const uint16_t COR_BORDA  = 0x39E7;   // cinza medio
 static const uint16_t COR_ROTULO = 0x9CF3;   // cinza claro
-static const uint16_t COR_OK     = 0x2E89;   // verde
-static const uint16_t COR_RICA   = 0xFD20;   // laranja
-static const uint16_t COR_ALERTA = 0xF8A2;   // vermelho
+
+// Estas mudam com a saturacao (os cinzas nao). Os valores ficam em ajustes_tela.cpp.
+// Nao copie para tabelas "static const": a copia nao acompanharia o ajuste.
+extern uint16_t COR_OK;        // verde
+extern uint16_t COR_RICA;      // laranja
+extern uint16_t COR_ALERTA;    // vermelho
+extern uint16_t COR_AMARELO;
+extern uint16_t COR_AZUL;
 
 struct Botao {
   int16_t x, y, w, h;

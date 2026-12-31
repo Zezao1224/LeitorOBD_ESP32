@@ -21,6 +21,7 @@
 
 #include <Arduino.h>
 #include "painel.h"
+#include "ajustes_tela.h"
 #include "config.h"   // limites de lambda e temperatura
 #include "dados.h"
 #include "layouts.h"
@@ -110,9 +111,9 @@ static void desenharLambda(float lambda) {
   const int16_t bx = 12, bw = LAMBDA_W - 24, by = 82, bh = 8;
   const int16_t xRica  = mapear(config.lambdaRica,  LAMBDA_MIN, LAMBDA_MAX, bx, bx + bw);
   const int16_t xPobre = mapear(config.lambdaPobre, LAMBDA_MIN, LAMBDA_MAX, bx, bx + bw);
-  s.fillRect(bx,     by, xRica - bx,      bh, 0x6200);   // laranja escuro
-  s.fillRect(xRica,  by, xPobre - xRica,  bh, 0x0300);   // verde escuro
-  s.fillRect(xPobre, by, bx + bw - xPobre, bh, 0x6000);  // vermelho escuro
+  s.fillRect(bx,     by, xRica - bx,      bh, corAjustada(0x6200));   // laranja escuro
+  s.fillRect(xRica,  by, xPobre - xRica,  bh, corAjustada(0x0300));   // verde escuro
+  s.fillRect(xPobre, by, bx + bw - xPobre, bh, corAjustada(0x6000));  // vermelho escuro
 
   if (!semDado) {
     const int16_t xv = mapear(lambda, LAMBDA_MIN, LAMBDA_MAX, bx, bx + bw);

@@ -34,7 +34,6 @@ static const Botao ED_MAIS   = { 216, 192, 100, 44, "MAIS" };
 
 // A sprite de 16 cores usa o numero da cor nesta paleta
 enum { P_FUNDO, P_CARTAO, P_BORDA, P_ROTULO, P_BRANCO, P_VERDE };
-static const uint16_t PALETA[] = { COR_FUNDO, COR_CARTAO, COR_BORDA, COR_ROTULO, TFT_WHITE, COR_OK };
 
 static TFT_eSprite spr = TFT_eSprite(&tft);
 static Peca* pecas;           // o layout em edicao
@@ -188,7 +187,8 @@ void editarLayout(uint8_t meu) {
     Serial.println("ERRO: sem RAM para o editor");
     return;
   }
-  spr.createPalette(PALETA, sizeof(PALETA) / sizeof(PALETA[0]));
+  const uint16_t paleta[] = { COR_FUNDO, COR_CARTAO, COR_BORDA, COR_ROTULO, TFT_WHITE, COR_OK };   // ordem dos P_...
+  spr.createPalette(paleta, sizeof(paleta) / sizeof(paleta[0]));
 
   tft.fillScreen(COR_FUNDO);
   tft.setTextColor(TFT_WHITE, COR_FUNDO);

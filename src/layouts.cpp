@@ -14,8 +14,8 @@
 #include "toque.h"
 #include "ui.h"
 
-static const uint16_t COR_FRIO    = 0x5D1F;      // azul
-static const uint16_t COR_ATENCAO = TFT_YELLOW;
+static const uint16_t& COR_FRIO    = COR_AZUL;
+static const uint16_t& COR_ATENCAO = COR_AMARELO;
 
 static const Botao BOTAO_VOLTAR = { 4, 192, 154, 44, "VOLTAR" };
 static const Botao BOTAO_EDITAR = { 162, 192, 154, 44, "EDITAR" };

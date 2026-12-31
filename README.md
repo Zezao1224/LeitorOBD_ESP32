@@ -37,6 +37,8 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
   - **Óleo** e **Água** em °C, com estado FRIO / OK / ATENCAO / ALERTA e barra
   - No canto: "SIMULADO" (valores de teste), "AO VIVO" (lendo o carro), "SEM CARRO" (o adaptador responde,
     mas o carro não: ligue a chave) ou "CONECTANDO" (procurando o último adaptador)
+- Ajustes da tela (**TELA**, na tela inicial): brilho (10 a 100%), saturação das cores (0 a 200%; 100% é o original) e
+  inverter cores. O efeito aparece na hora e vale no aplicativo todo, também depois de desligar. **PADRAO** volta tudo ao original.
 - Parâmetros (quadrado **AJUSTES** na tela inicial): limites de lambda, óleo e água, e qual
   logo aparece na abertura (OBDSP2, LOGO 1, LOGO 2 ou MINHA). Fica salvo na memória da placa ao tocar em **VOLTAR**.
 
@@ -69,6 +71,7 @@ Só é possível um aparelho por vez: desconecte o celular ou o computador do ad
 | `src/conexao.cpp` | Tela de conexão: Bluetooth OBD2 ou simulado |
 | `src/bluetooth.cpp` | Busca, senha e conexão Bluetooth |
 | `src/parametros.cpp` | Tela de parâmetros |
+| `src/ajustes_tela.cpp` | Tela de brilho, saturação e inversão das cores |
 | `src/config.h` / `config.cpp` | Valores padrão dos parâmetros e gravação na memória |
 | `src/envio.cpp` | Recebe a imagem da abertura pelo Wi-Fi |
 | `site_upload_foto/` | A página que o celular abre: `index.html`, `estilo.css` e `pagina.js` |
@@ -147,6 +150,6 @@ O chip de toque do simulador é diferente do da placa; o firmware detecta qual d
 | Sintoma | Solução |
 |---|---|
 | Tela branca/preta | Confira `TFT_BL=21`; teste trocar `ILI9341_2_DRIVER` por `ILI9341_DRIVER` |
-| Cores invertidas | Adicione `tft.invertDisplay(true);` depois de `tft.init()` |
+| Cores invertidas | Ligue **INVERTER CORES** nos ajustes da tela |
 | Toque fora do lugar | Ajuste os valores `CRU_*` em `src/toque.cpp` |
 | Não grava | Segure BOOT durante o upload; instale o driver CH340 |

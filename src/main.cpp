@@ -21,6 +21,7 @@
 //   layouts.cpp   -> lista de layouts e a tela para escolher
 //   conexao.cpp   -> tela inicial: de onde vem os dados e o menu
 //   parametros.cpp-> tela de ajustes
+//   ajustes_tela.cpp -> brilho, saturacao e inversao das cores
 //   config.cpp    -> guarda os ajustes na memoria da placa
 //   envio.cpp     -> recebe do celular, por Wi-Fi, a imagem da abertura (a pagina fica em site_upload_foto/)
 //   imagem.cpp    -> guarda essa imagem na placa
@@ -35,6 +36,7 @@
 #include <Arduino.h>
 #include "tela.h"
 #include "abertura.h"
+#include "ajustes_tela.h"
 #include "sensores.h"
 #include "painel.h"
 #include "layouts.h"
@@ -58,9 +60,7 @@ void setup() {
   tft.setSwapBytes(true);      // pixels das imagens estao na ordem normal do ESP32
 
   toqueIniciar();
-  // Esta placa mostra as cores em negativo; a inversao desfaz isso.
-  // No simulador as cores ja saem certas.
-  if (!noSimulador()) tft.invertDisplay(true);
+  ajustesTelaCarregar();       // depois do toque: ele descobre se e a placa ou o simulador
   configCarregar();            // antes da abertura: ela precisa saber a logo escolhida
   logsCarregar();
   btCarregar();

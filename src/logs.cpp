@@ -193,7 +193,7 @@ static uint16_t textos(const Registro& r, char (&titulo)[28], char (&detalhe)[44
       strcpy(titulo, "AVISO");
       snprintf(detalhe, sizeof(detalhe), "%s em %s: %d C", r.tipo <= AGUA_ALERTA ? "Agua" : "Oleo",
                r.tipo == AGUA_ALERTA || r.tipo == OLEO_ALERTA ? "ALERTA" : "ATENCAO", r.valor);
-      return TFT_YELLOW;
+      return COR_AMARELO;
   }
 }
 

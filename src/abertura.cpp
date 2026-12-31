@@ -4,11 +4,12 @@
 // escolher, aparece a generica (OBDSP2).
 //
 //   1. A logo aparece suavemente (fade-in)
-//   2. Fica 1 s em 100%
+//   2. Fica 1 s acesa
 //   3. Some suavemente (fade-out)
 
 #include <Arduino.h>
 #include "abertura.h"
+#include "ajustes_tela.h"
 #include "config.h"
 #include "imagem.h"
 #include "tela.h"
@@ -46,6 +47,11 @@ static const uint32_t FADE_IN_MS  = 1200;   // logo acendendo
 static const uint32_t LOGO_MS     = 1000;   // logo parada em 100%
 static const uint32_t FADE_OUT_MS = 1000;   // logo apagando
 
+// Brilho com a imagem toda acesa: 256 = 100%. A foto do celular ocupa a tela
+// inteira e em 100% ficava forte demais.
+static const uint16_t BRILHO_LOGO = 256;
+static const uint16_t BRILHO_FOTO = 180;    // 70%
+
 // ---------------------------------------------------------------------------
 // Desenha uma imagem no centro da tela com um "brilho" de 0 a 256.
 //   256 = cores originais, 0 = tudo preto.
@@ -64,7 +70,7 @@ static void desenharImagem(const Imagem& img, uint16_t brilho) {
   tft.setAddrWindow(x0, y0, img.w, img.h);   // "janela" onde os pixels vao cair
   for (uint16_t y = 0; y < img.h; y++) {
     for (uint16_t x = 0; x < img.w; x++) {
-      uint16_t c = pgm_read_word(&img.pixels[y * img.w + x]);
+      uint16_t c = corAjustada(pgm_read_word(&img.pixels[y * img.w + x]));   // saturacao
       if (brilho < 256) {
         uint16_t r = ((c >> 11)         * brilho) >> 8;
         uint16_t g = (((c >> 5) & 0x3F) * brilho) >> 8;
@@ -78,9 +84,9 @@ static void desenharImagem(const Imagem& img, uint16_t brilho) {
   tft.endWrite();
 }
 
-// Faz a transicao de brilho ao longo de "duracaoMs".
+// Faz a transicao entre o preto e o brilho "maximo" ao longo de "duracaoMs".
 // "acendendo" = true para fade-in, false para fade-out.
-static void fade(const Imagem& img, uint32_t duracaoMs, bool acendendo) {
+static void fade(const Imagem& img, uint16_t maximo, uint32_t duracaoMs, bool acendendo) {
   uint32_t inicio = millis();
   while (true) {
     float t = (millis() - inicio) / (float)duracaoMs;   // 0.0 -> 1.0
@@ -89,7 +95,7 @@ static void fade(const Imagem& img, uint32_t duracaoMs, bool acendendo) {
 
     // O olho nao percebe brilho de forma linear: elevar ao quadrado
     // deixa a transicao com cara de "suave" do comeco ao fim.
-    desenharImagem(img, (uint16_t)(t * t * 256));
+    desenharImagem(img, (uint16_t)(t * t * maximo));
 
     if (millis() - inicio >= duracaoMs) break;
   }
@@ -98,11 +104,15 @@ static void fade(const Imagem& img, uint32_t duracaoMs, bool acendendo) {
 void mostrarAbertura() {
   Imagem img = LOGOS[config.logoInicial < LOGO_CELULAR ? config.logoInicial : 0];
   const uint16_t* doCelular = imagemPixels();
-  if (config.logoInicial == LOGO_CELULAR && doCelular) img = { doCelular, IMAGEM_W, IMAGEM_H };
+  uint16_t brilho = BRILHO_LOGO;
+  if (config.logoInicial == LOGO_CELULAR && doCelular) {
+    img = { doCelular, IMAGEM_W, IMAGEM_H };
+    brilho = BRILHO_FOTO;
+  }
 
   tft.fillScreen(TFT_BLACK);
-  fade(img, FADE_IN_MS, true);
+  fade(img, brilho, FADE_IN_MS, true);
   delay(LOGO_MS);
-  fade(img, FADE_OUT_MS, false);
+  fade(img, brilho, FADE_OUT_MS, false);
   tft.fillScreen(TFT_BLACK);
 }

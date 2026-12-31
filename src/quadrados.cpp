@@ -29,7 +29,6 @@ static const uint32_t ESPERA_MS = 30000;          // ate la, o dado ainda pode c
 // A sprite tem 16 cores: usa o numero da cor nesta paleta. Gasta 1/4 da memoria
 // (o maior quadrado possivel, a tela toda, ocupa 32 KB) e as cores saem exatas.
 enum { P_FUNDO, P_CARTAO, P_BORDA, P_ROTULO, P_BRANCO, P_APAGADO, P_ESTADO };
-static const uint16_t PALETA[] = { COR_FUNDO, COR_CARTAO, COR_BORDA, COR_ROTULO, TFT_WHITE, 0x630C, COR_OK };
 
 static TFT_eSprite spr = TFT_eSprite(&tft);       // do tamanho do maior quadrado, usada para todos
 static uint32_t inicio = 0;
@@ -169,8 +168,9 @@ static void iniciar(const Grade& g) {
     w = max(w, larguraDe(p));
     h = max(h, alturaDe(p));
   }
+  const uint16_t paleta[] = { COR_FUNDO, COR_CARTAO, COR_BORDA, COR_ROTULO, TFT_WHITE, 0x630C, COR_OK };   // ordem dos P_...
   spr.setColorDepth(4);
-  if (spr.createSprite((w + 1) & ~1, h)) spr.createPalette(PALETA, sizeof(PALETA) / sizeof(PALETA[0]));
+  if (spr.createSprite((w + 1) & ~1, h)) spr.createPalette(paleta, sizeof(paleta) / sizeof(paleta[0]));
   else Serial.println("ERRO: sem RAM para os quadrados");
   Serial.printf("Quadrados, RAM livre: %u\n", ESP.getFreeHeap());
 }
