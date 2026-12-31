@@ -32,18 +32,15 @@ void iconeParametros(int16_t x, int16_t y) {
   }
 }
 
-void iconeTela(int16_t x, int16_t y) {
-  tft.fillCircle(x, y, 9, COR_AMARELO);
-  for (int16_t i = -1; i <= 1; i++) {     // raios com 3 px de espessura
-    tft.drawFastHLine(x - 20, y + i, 7, COR_AMARELO);
-    tft.drawFastHLine(x + 14, y + i, 7, COR_AMARELO);
-    tft.drawFastVLine(x + i, y - 20, 7, COR_AMARELO);
-    tft.drawFastVLine(x + i, y + 14, 7, COR_AMARELO);
-    tft.drawLine(x - 14 + i, y - 14, x - 10 + i, y - 10, COR_AMARELO);
-    tft.drawLine(x + 14 + i, y - 14, x + 10 + i, y - 10, COR_AMARELO);
-    tft.drawLine(x - 14 + i, y + 14, x - 10 + i, y + 10, COR_AMARELO);
-    tft.drawLine(x + 14 + i, y + 14, x + 10 + i, y + 10, COR_AMARELO);
+void iconeConfig(int16_t x, int16_t y) {   // engrenagem
+  tft.fillRect(x - 4, y - 20, 9, 41, COR_ROTULO);   // dentes retos
+  tft.fillRect(x - 20, y - 4, 41, 9, COR_ROTULO);
+  for (int16_t i = -5; i <= 5; i++) {               // dentes na diagonal
+    tft.drawLine(x - 13 + i, y - 13, x + 13 + i, y + 13, COR_ROTULO);
+    tft.drawLine(x + 13 + i, y - 13, x - 13 + i, y + 13, COR_ROTULO);
   }
+  tft.fillCircle(x, y, 14, COR_ROTULO);
+  tft.fillCircle(x, y, 6, COR_CARTAO);              // furo do meio
 }
 
 void iconeLogs(int16_t x, int16_t y) {

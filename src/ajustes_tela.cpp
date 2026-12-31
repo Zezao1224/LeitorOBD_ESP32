@@ -1,11 +1,11 @@
-// Ajustes da tela (320 x 240)
+// Tela CONFIG (320 x 240)
 //
-//  TELA
+//  CONFIG
 //  BRILHO              [ - ]    100%     [ + ]
 //  SATURACAO           [ - ]    100%     [ + ]
 //  INVERTER CORES      [      DESLIGADO      ]
 //  [verde|amarelo|laranja|vermelho|azul|branco|cinzas]   <- amostra
-//  [      PADRAO      ]  [      VOLTAR       ]           <- VOLTAR grava e sai
+//  [  VOLTAR  ]  [   LOGO   ]  [  PADRAO  ]              <- VOLTAR grava e sai
 //
 //   Brilho:    PWM na luz de fundo.
 //   Saturacao: o ILI9341 nao tem esse ajuste, entao a conta e feita na cor,
@@ -15,6 +15,7 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include "ajustes_tela.h"
+#include "escolha_logo.h"
 #include "toque.h"
 #include "ui.h"
 
@@ -119,8 +120,9 @@ static const Linha LINHAS[] = {
   { "SATURACAO", &ajustes.saturacao, 0,          SATURACAO_MAX, 10, { 136, 74, 48, 40, "-" }, { 268, 74, 48, 40, "+" } },
 };
 static const Botao BT_INVERTER = { 136, 118, 180, 40, "" };   // o texto muda
-static const Botao BT_PADRAO   = {   4, 198, 152, 38, "PADRAO" };
-static const Botao BT_VOLTAR   = { 164, 198, 152, 38, "VOLTAR" };
+static const Botao BT_PADRAO   = { 216, 198, 100, 38, "PADRAO" };
+static const Botao BT_LOGO     = { 110, 198, 100, 38, "LOGO" };
+static const Botao BT_VOLTAR   = {   4, 198, 100, 38, "VOLTAR" };
 
 static const uint32_t ESPERA_MS = 400, REPETE_MS = 100;       // segurar o [-] ou o [+]
 
@@ -182,13 +184,11 @@ static void tocouLinha(const Linha& l, int16_t x, int16_t y) {
   }
 }
 
-void mostrarAjustesTela() {
-  const Ajustes antes = ajustes;
-
+static void desenharTela() {
   tft.fillScreen(COR_FUNDO);
   tft.setTextDatum(TL_DATUM);
   tft.setTextColor(TFT_WHITE, COR_FUNDO);
-  tft.drawString("TELA", 8, 4, 2);
+  tft.drawString("CONFIG", 8, 4, 2);
   tft.drawFastHLine(0, 23, tft.width(), COR_BORDA);
   for (const Linha& l : LINHAS) {
     rotulo(l.rotulo, l.menos);
@@ -200,7 +200,20 @@ void mostrarAjustesTela() {
   desenharInverter();
   desenharAmostra();
   BT_PADRAO.desenhar();
+  BT_LOGO.desenhar();
   BT_VOLTAR.desenhar();
+}
+
+// Grava apenas se mudou algo (poupa a flash)
+static void salvarSeMudou(Ajustes& gravado) {
+  if (ajustes.brilho == gravado.brilho && ajustes.saturacao == gravado.saturacao && ajustes.inverter == gravado.inverter) return;
+  salvar();
+  gravado = ajustes;
+}
+
+void mostrarAjustesTela() {
+  Ajustes gravado = ajustes;
+  desenharTela();
 
   while (true) {
     delay(10);
@@ -208,6 +221,12 @@ void mostrarAjustesTela() {
     if (!toqueNovo(x, y)) continue;
 
     if (BT_VOLTAR.contem(x, y)) break;
+    if (BT_LOGO.contem(x, y)) {
+      salvarSeMudou(gravado);      // enviar uma imagem reinicia a placa
+      mostrarEscolhaLogo();
+      desenharTela();
+      continue;
+    }
     for (const Linha& l : LINHAS) tocouLinha(l, x, y);
 
     const bool padrao = BT_PADRAO.contem(x, y);
@@ -220,6 +239,5 @@ void mostrarAjustesTela() {
     desenharAmostra();
   }
 
-  // Grava uma vez so, na saida, e apenas se mudou algo (poupa a flash)
-  if (ajustes.brilho != antes.brilho || ajustes.saturacao != antes.saturacao || ajustes.inverter != antes.inverter) salvar();
+  salvarSeMudou(gravado);
 }

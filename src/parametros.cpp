@@ -1,19 +1,17 @@
-// Tela de parametros (320 x 240), em tres partes:
+// Tela de parametros (320 x 240), em duas partes:
 //
 //  | AJUSTES             verde = ligado |     | RPM            [ LIGADO ] |
 //  | [LAMBDA][OLEO][AGUA][ AR ][ RPM ]  |     | MINIMO       [-]  600 [+] |
 //  | [ ...  um botao para cada dado   ] | ->  | OK ate       [-] 4500 [+] |
-//  | [      LOGO      ][    VOLTAR    ] |     | ATENCAO ate  [-] 6000 [+] |
-//                                             |         [ VOLTAR ]        |
+//  | [            VOLTAR             ]  |     | ATENCAO ate  [-] 6000 [+] |
+//                                             | [        VOLTAR         ] |
 //
-// LOGO abre a escolha da logo de abertura. Grava ao sair de cada parte.
+// Grava ao sair da tela de cada dado.
 
 #include <Arduino.h>
 #include "parametros.h"
 #include "config.h"
 #include "dados.h"
-#include "envio.h"
-#include "imagem.h"
 #include "toque.h"
 #include "ui.h"
 
@@ -22,19 +20,9 @@
 // ---------------------------------------------------------------------------
 static_assert(NUM_DADOS <= 20, "a lista so tem lugar para 20 dados");
 
-static const Botao BT_LOGOS  = {   4, 196, 154, 40, "LOGO" };
-static const Botao BT_SAIR   = { 162, 196, 154, 40, "VOLTAR" };
+static const Botao BT_SAIR   = {   4, 196, 312, 40, "VOLTAR" };
 static const Botao BT_LIGADO = { 184, 4, 132, 38, "LIGADO" };       // o texto muda
-static const Botao BT_VOLTAR = { 80, 198, 160, 38, "VOLTAR" };
-// Na mesma ordem das logos em abertura.cpp
-static const Botao BT_LOGO[NUM_LOGOS] = {
-  {   4, 80, 75, 56, "OBDSP2" },
-  {  83, 80, 75, 56, "LOGO 1" },
-  { 162, 80, 75, 56, "LOGO 2" },
-  { 241, 80, 75, 56, "MINHA" },
-};
-static const Botao BT_ENVIAR = { 4, 146, 312, 42, "ENVIAR IMAGEM DO CELULAR" };
-
+static const Botao BT_VOLTAR = { 4, 198, 312, 38, "VOLTAR" };
 static const int16_t VALOR_X = 226;   // centro do numero, entre [-] e [+]
 static const uint8_t MAX_LINHAS = 3;
 
@@ -76,7 +64,6 @@ static void desenharLista() {
     b.desenhar(COR_CARTAO, ligado(i) ? TFT_WHITE : COR_ROTULO);
     if (ligado(i)) tft.fillRect(b.x + 8, b.y + b.h - 7, b.w - 16, 4, COR_OK);
   }
-  BT_LOGOS.desenhar();
   BT_SAIR.desenhar();
 }
 
@@ -125,24 +112,6 @@ static void desenharDado(uint8_t dado) {
   BT_VOLTAR.desenhar();
 }
 
-static void desenharLogos() {
-  for (uint8_t i = 0; i < NUM_LOGOS; i++) {
-    if (config.logoInicial == i) BT_LOGO[i].desenhar(COR_OK, TFT_BLACK);
-    else if (i == LOGO_CELULAR && !imagemPixels()) BT_LOGO[i].desenhar(COR_FUNDO, COR_BORDA);   // ainda nao ha
-    else                         BT_LOGO[i].desenhar(COR_CARTAO, COR_ROTULO);
-  }
-}
-
-static void desenharTelaLogo() {
-  tft.fillScreen(COR_FUNDO);
-  tft.setTextDatum(MC_DATUM);
-  tft.setTextColor(COR_ROTULO, COR_FUNDO);
-  tft.drawString("Qual logo aparece ao ligar?", 160, 62, 2);
-  desenharLogos();
-  BT_ENVIAR.desenhar();
-  BT_VOLTAR.desenhar();
-}
-
 // ---------------------------------------------------------------------------
 // Ajuste de um valor
 // ---------------------------------------------------------------------------
@@ -176,7 +145,7 @@ static bool segurar(const Botao& b, uint8_t dado, uint8_t i, int sentido) {
 }
 
 // ---------------------------------------------------------------------------
-// As duas partes de dentro. So voltam no VOLTAR.
+// A tela de um dado. So volta no VOLTAR.
 // ---------------------------------------------------------------------------
 static void telaDado(uint8_t dado) {
   bool mudou = false;
@@ -203,39 +172,6 @@ static void telaDado(uint8_t dado) {
   if (mudou) configSalvar();
 }
 
-static void telaLogo() {
-  bool mudou = false;
-  desenharTelaLogo();
-
-  while (true) {
-    delay(10);
-    int16_t x, y;
-    if (!toqueNovo(x, y)) continue;
-    if (BT_VOLTAR.contem(x, y)) break;
-
-    if (BT_ENVIAR.contem(x, y)) {
-      if (receberImagem()) {
-        config.logoInicial = LOGO_CELULAR;
-        configSalvar();
-        ESP.restart();         // ja mostra a imagem nova e volta sozinha para o carro
-      }
-      desenharTelaLogo();
-      continue;
-    }
-
-    for (uint8_t i = 0; i < NUM_LOGOS; i++) {
-      if (i == LOGO_CELULAR && !imagemPixels()) continue;
-      if (BT_LOGO[i].contem(x, y) && config.logoInicial != i) {
-        config.logoInicial = i;
-        desenharLogos();
-        mudou = true;
-      }
-    }
-  }
-
-  if (mudou) configSalvar();
-}
-
 // ---------------------------------------------------------------------------
 void mostrarParametros() {
   desenharLista();
@@ -246,11 +182,6 @@ void mostrarParametros() {
     if (!toqueNovo(x, y)) continue;
     if (BT_SAIR.contem(x, y)) return;
 
-    if (BT_LOGOS.contem(x, y)) {
-      telaLogo();
-      desenharLista();
-      continue;
-    }
     for (uint8_t i = 0; i < NUM_DADOS; i++) {
       if (!botaoDado(i).contem(x, y)) continue;
       telaDado(i);

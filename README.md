@@ -11,9 +11,9 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
 
 ## O que aparece na tela
 - Abertura: uma logo acende suavemente, fica 1 s e apaga suavemente. Vem com a genérica
-  **OBDSP2**; a sua é escolhida na tela de parâmetros. Tempos no começo de `src/abertura.cpp`.
+  **OBDSP2**; a sua é escolhida em **CONFIG → LOGO**. Tempos no começo de `src/abertura.cpp`.
 - Conexão (tela inicial): quadrados com ícone para **Bluetooth**, **Simulado**, **Layout** (mostra o atual),
-  **Ajustes** (parâmetros) e **Logs**. Escolha entre **Bluetooth OBD2** (procura aparelhos por perto, pede a senha
+  **Ajustes** (parâmetros), **Config** e **Logs**. A grade preenche a tela conforme a quantidade de quadrados. Escolha entre **Bluetooth OBD2** (procura aparelhos por perto, pede a senha
   do adaptador que você tocar e abre o painel com os dados do carro) e
   **Simulado** (valores de teste). Durante o "Conectando...", **VOLTAR** cancela e mostra a lista de novo. Aparelhos já
   pareados têm o botão **ESQUECER**, que apaga a senha guardada. O botão **CONEXAO** no topo do painel volta para esta tela.
@@ -37,16 +37,15 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
   - **Óleo** e **Água** em °C, com estado FRIO / OK / ATENCAO / ALERTA e barra
   - No canto: "SIMULADO" (valores de teste), "AO VIVO" (lendo o carro), "SEM CARRO" (o adaptador responde,
     mas o carro não: ligue a chave) ou "CONECTANDO" (procurando o último adaptador)
-- Ajustes da tela (**TELA**, na tela inicial): brilho (10 a 100%), saturação das cores (0 a 200%; 100% é o original) e
-  inverter cores. O efeito aparece na hora e vale no aplicativo todo, também depois de desligar. **PADRAO** volta tudo ao original.
-- Parâmetros (quadrado **AJUSTES** na tela inicial): limites dos 20 dados e logo da abertura.
+- Configurações (quadrado **CONFIG** na tela inicial): logo da abertura (OBDSP2 ou MINHA), brilho (10 a 100%), saturação das cores (0 a 200%; 100% é o original) e
+  inverter cores. O efeito aparece na hora e vale no aplicativo todo, também depois de desligar. **PADRAO** volta o brilho e as cores ao original.
+- Parâmetros (quadrado **AJUSTES** na tela inicial): limites dos 20 dados.
   Fica salvo na memória da placa ao tocar em **VOLTAR**.
   - Toque em um dado (os ligados têm uma marca verde) para abrir a tela dele: **LIGADO / DESLIGADO**, **MINIMO**, **OK ate** e
     **ATENCAO ate**. Segurar **-** ou **+** repete. Um valor fora da faixa ou fora de ordem é recusado e fica vermelho
   - Cores do quadrado: azul abaixo do mínimo (vermelho na bateria e no tanque), verde OK, amarelo ATENCAO, vermelho acima disso (lambda: laranja rica, verde ideal,
     vermelho pobre)
   - **DESLIGADO** só deixa o quadrado neutro: o layout CLASSICO e os avisos de LOGS continuam usando os limites de lambda, óleo e água
-  - **LOGO** escolhe a logo da abertura (OBDSP2, LOGO 1, LOGO 2 ou MINHA)
 
 ## Honda Fit (dados ao vivo)
 | Dado | No painel |
@@ -77,7 +76,8 @@ Só é possível um aparelho por vez: desconecte o celular ou o computador do ad
 | `src/conexao.cpp` | Tela de conexão: Bluetooth OBD2 ou simulado |
 | `src/bluetooth.cpp` | Busca, senha e conexão Bluetooth |
 | `src/parametros.cpp` | Tela de parâmetros |
-| `src/ajustes_tela.cpp` | Tela de brilho, saturação e inversão das cores |
+| `src/ajustes_tela.cpp` | Tela CONFIG: brilho, saturação e inversão das cores |
+| `src/escolha_logo.cpp` | Escolha da logo da abertura |
 | `src/config.h` / `config.cpp` | Valores padrão dos parâmetros e gravação na memória |
 | `src/envio.cpp` | Recebe a imagem da abertura pelo Wi-Fi |
 | `site_upload_foto/` | A página que o celular abre: `index.html`, `estilo.css` e `pagina.js` |
@@ -91,33 +91,18 @@ ligados: lambda (ideal entre 0,95 e 1,05), óleo (OK de 80 a 120 °C), água (OK
 de 6000) e bateria (OK de 12,0 a 14,8 V, alerta acima de 15,3 V). Os demais vêm desligados.
 
 ## Como trocar a logo
-### Pelo celular
-1. Na placa, abra **AJUSTES → LOGO → ENVIAR IMAGEM DO CELULAR**.
+1. Na placa, abra **CONFIG → LOGO → ENVIAR IMAGEM DO CELULAR**.
 2. Aponte a câmera para o QR code e entre no Wi-Fi **LeitorOBD** (é da própria placa, sem internet).
 3. Aponte para o segundo QR code, escolha a foto, ajuste e toque em **Enviar para a placa**.
 
 A página reduz a foto para 320x240 e converte no próprio celular. A placa guarda a imagem (150 KB), reinicia e já
-mostra ela na abertura. Em **AJUSTES → LOGO** ela aparece como **MINHA**.
+mostra ela na abertura. Em **CONFIG → LOGO** ela aparece como **MINHA**.
 
-### No computador, dentro do programa
-O repositório traz só logos **provisórias** (`imagens/logo*.png` → `src/padrao/`).
-Logos de marca ficam em `imagens/marca/` e `src/marca/`, que estão no `.gitignore`
-e não vão para o GitHub. Se `src/marca/` existir, o firmware usa ela automaticamente.
-
-1. Coloque a sua imagem (PNG, de preferência com fundo transparente ou preto) em `imagens/marca/`.
-2. Rode, na pasta do projeto:
-   ```
-   py tools/converter_logo.py imagens/marca/sua_logo.png
-   ```
-   Isso cria `src/marca/logo.h`. Para a segunda imagem:
-   ```
-   py tools/converter_logo.py imagens/marca/sua_logo2.png --nome logo2
-   ```
-   Use `--max 200` para mudar o tamanho (padrão 180 px, máx. 240).
-3. Compile de novo e escolha a logo em **AJUSTES → LOGO** (`logo` = LOGO 1, `logo2` = LOGO 2).
-
-Na primeira vez, instale o Pillow: `py -m pip install --user pillow`.
-Uma logo de 180x180 ocupa ~63 KB do firmware.
+A logo genérica (OBDSP2) vem de `imagens/obdsp2.png`. Para trocar o desenho dela, rode na pasta do projeto e compile de novo
+(na primeira vez, instale o Pillow: `py -m pip install --user pillow`):
+```
+py tools/converter_logo.py imagens/obdsp2.png
+```
 
 ## Como gravar (PlatformIO no VS Code)
 1. Abra a pasta `LeitorOBD_ESP32` no VS Code (com a extensão PlatformIO instalada).
@@ -157,6 +142,6 @@ O chip de toque do simulador é diferente do da placa; o firmware detecta qual d
 | Sintoma | Solução |
 |---|---|
 | Tela branca/preta | Confira `TFT_BL=21`; teste trocar `ILI9341_2_DRIVER` por `ILI9341_DRIVER` |
-| Cores invertidas | Ligue **INVERTER CORES** nos ajustes da tela |
+| Cores invertidas | Ligue **INVERTER CORES** em **CONFIG** |
 | Toque fora do lugar | Ajuste os valores `CRU_*` em `src/toque.cpp` |
 | Não grava | Segure BOOT durante o upload; instale o driver CH340 |

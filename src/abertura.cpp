@@ -1,7 +1,7 @@
 // Animacao de abertura
 //
-// Mostra so uma logo: a escolhida na tela de parametros. Enquanto ninguem
-// escolher, aparece a generica (OBDSP2).
+// Mostra a imagem que a pessoa mandou pelo celular (MINHA) ou, sem ela, a logo
+// generica (OBDSP2). A escolha fica em CONFIG > LOGO (escolha_logo.cpp).
 //
 //   1. A logo aparece suavemente (fade-in)
 //   2. Fica 1 s acesa
@@ -13,33 +13,13 @@
 #include "config.h"
 #include "imagem.h"
 #include "tela.h"
-#include "padrao/obdsp2.h"   // logo generica
-// Logos geradas por tools/converter_logo.py.
-// Se existirem as suas (src/marca/, fora do git), usa elas;
-// senao, usa as provisorias publicas (src/padrao/).
-#if __has_include("marca/logo.h")
-  #include "marca/logo.h"
-#else
-  #include "padrao/logo.h"
-#endif
-#if __has_include("marca/logo2.h")
-  #include "marca/logo2.h"
-#else
-  #include "padrao/logo2.h"
-#endif
+#include "padrao/obdsp2.h"   // logo generica, gerada por tools/converter_logo.py
 
 // Uma imagem guardada na flash: ponteiro para os pixels + tamanho
 struct Imagem {
   const uint16_t* pixels;
   uint16_t w;
   uint16_t h;
-};
-
-// Na mesma ordem dos botoes da aba LOGO (parametros.cpp)
-static const Imagem LOGOS[LOGO_CELULAR] = {
-  { obdsp2, OBDSP2_W, OBDSP2_H },   // 0 = generica
-  { logo,   LOGO_W,   LOGO_H   },   // 1
-  { logo2,  LOGO2_W,  LOGO2_H  },   // 2
 };
 
 // Tempos da abertura (em milissegundos) - ajuste a vontade
@@ -102,7 +82,7 @@ static void fade(const Imagem& img, uint16_t maximo, uint32_t duracaoMs, bool ac
 }
 
 void mostrarAbertura() {
-  Imagem img = LOGOS[config.logoInicial < LOGO_CELULAR ? config.logoInicial : 0];
+  Imagem img = { obdsp2, OBDSP2_W, OBDSP2_H };
   const uint16_t* doCelular = imagemPixels();
   uint16_t brilho = BRILHO_LOGO;
   if (config.logoInicial == LOGO_CELULAR && doCelular) {

@@ -3,13 +3,13 @@
 //   Inicio:                          Bluetooth:
 //  +---------------------------+    +---------------------------+
 //  | CONEXAO                   |    | BLUETOOTH OBD2 Procurando |
-//  +------+------+------+------+    +---------------------------+
-//  | (B)  | (>)  | [##] | -o-  |    | OBDII               perto |
-//  |BLUET.|SIMUL.|LAYOUT|AJUST.|    | Celular             medio |  <- tocar pareia
-//  +------+------+------+------+    | Fone                longe |
-//  | \o/  | /!\  |             |    | Ja pareado     [ESQUECER] |
-//  | TELA | LOGS |   (livres)  |    +---------------------------+
-//  +------+------+-------------+    | VOLTAR | BUSCAR  |  MAIS  |
+//  +--------+---------+--------+    +---------------------------+
+//  |  (B)   |   (>)   |  [##]  |    | OBDII               perto |
+//  | BLUET. | SIMULADO| LAYOUT |    | Celular             medio |  <- tocar pareia
+//  +--------+---------+--------+    | Fone                longe |
+//  |  -o-   |   (*)   |  /!\   |    | Ja pareado     [ESQUECER] |
+//  | AJUSTES| CONFIG  |  LOGS  |    +---------------------------+
+//  +--------+---------+--------+    | VOLTAR | BUSCAR  |  MAIS  |
 //                                   +---------------------------+
 //
 // Ao tocar em um aparelho novo, um teclado numerico pede a senha dele.
@@ -300,7 +300,7 @@ static bool telaBluetooth() {
 }
 
 // ---------------------------------------------------------------------------
-// Tela inicial: grade de quadrados, 4 colunas x 2 linhas
+// Tela inicial: grade de quadrados
 // ---------------------------------------------------------------------------
 // O que cada quadrado faz. Devolve true para ir ao painel, dizendo em "fonte" de onde vem os dados.
 static bool abrirBluetooth(FonteDados& fonte) {
@@ -313,7 +313,7 @@ static bool abrirSimulado(FonteDados& fonte) {
 }
 static bool abrirLayout(FonteDados&)     { escolherLayout();    return false; }
 static bool abrirParametros(FonteDados&) { mostrarParametros(); return false; }
-static bool abrirTela(FonteDados&)       { mostrarAjustesTela(); return false; }
+static bool abrirConfig(FonteDados&)     { mostrarAjustesTela(); return false; }
 static bool abrirLogs(FonteDados&)       { mostrarLogs();       return false; }
 
 static const char* nomeDoLayout() { return LAYOUTS[config.layout].nome; }
@@ -325,35 +325,48 @@ struct Quadrado {
   const char* (*legenda)();                // letra pequena embaixo do nome; pode faltar
 };
 
-// Na ordem da tela. Para acrescentar um quadrado, basta uma linha aqui (cabem 8).
+// Na ordem da tela. Para acrescentar um quadrado, basta uma linha aqui (cabem 12)
+// e a grade se ajusta sozinha.
 static const Quadrado QUADRADOS[] = {
   { "BLUETOOTH", iconeBluetooth,  abrirBluetooth },
   { "SIMULADO",  iconeSimulado,   abrirSimulado },
   { "LAYOUT",    iconeLayout,     abrirLayout, nomeDoLayout },
   { "AJUSTES",   iconeParametros, abrirParametros },   // PARAMETROS nao cabe na largura
-  { "TELA",      iconeTela,       abrirTela },
+  { "CONFIG",    iconeConfig,     abrirConfig },
   { "LOGS",      iconeLogs,       abrirLogs },
 };
 static const uint8_t NUM_QUADRADOS = sizeof(QUADRADOS) / sizeof(QUADRADOS[0]);
-static_assert(NUM_QUADRADOS <= 8, "a tela inicial so tem 8 lugares");
+static_assert(NUM_QUADRADOS <= 12, "a tela inicial so tem 12 lugares");
+
+// A grade preenche a tela, seja qual for a quantidade: 6 = 3 + 3, 7 = 4 + 3, 8 = 4 + 4...
+// A ultima linha, se tiver menos quadrados, usa quadrados mais largos.
+static const uint8_t LINHAS  = NUM_QUADRADOS <= 3 ? 1 : NUM_QUADRADOS <= 8 ? 2 : 3;
+static const uint8_t COLUNAS = (NUM_QUADRADOS + LINHAS - 1) / LINHAS;
+static const int16_t MARGEM = 4, TOPO = 28;
 
 static Botao quadrado(uint8_t i) {
-  return { (int16_t)(4 + (i % 4) * 79), (int16_t)(28 + (i / 4) * 106), 75, 102, QUADRADOS[i].nome };
+  const uint8_t linha = i / COLUNAS, coluna = i % COLUNAS;
+  const uint8_t naLinha = min(COLUNAS, (uint8_t)(NUM_QUADRADOS - linha * COLUNAS));
+  const int16_t largura = tft.width() - MARGEM, altura = tft.height() - TOPO;   // cada quadrado leva a sua margem
+  const int16_t x = MARGEM + coluna * largura / naLinha, fimX = MARGEM + (coluna + 1) * largura / naLinha;
+  const int16_t y = TOPO + linha * altura / LINHAS,      fimY = TOPO + (linha + 1) * altura / LINHAS;
+  return { x, y, (int16_t)(fimX - x - MARGEM), (int16_t)(fimY - y - MARGEM), QUADRADOS[i].nome };
 }
 
 static void desenharOpcoes() {
   cabecalho("CONEXAO");
   for (uint8_t i = 0; i < NUM_QUADRADOS; i++) {
     const Botao b = quadrado(i);
-    const int16_t meio = b.x + b.w / 2;
+    const int16_t meioX = b.x + b.w / 2, meioY = b.y + b.h / 2;
+    const bool baixo = b.h < 90;          // com 3 linhas nao sobra lugar para a legenda
     cartao(b.x, b.y, b.w, b.h);
-    QUADRADOS[i].icone(meio, b.y + 36);
+    QUADRADOS[i].icone(meioX, meioY - (baixo ? 10 : 15));
     tft.setTextDatum(MC_DATUM);
     tft.setTextColor(TFT_WHITE, COR_CARTAO);
-    tft.drawString(b.texto, meio, b.y + 72, 2);
-    if (!QUADRADOS[i].legenda) continue;
+    tft.drawString(b.texto, meioX, meioY + 21, 2);
+    if (baixo || !QUADRADOS[i].legenda) continue;
     tft.setTextColor(COR_ROTULO, COR_CARTAO);
-    tft.drawString(QUADRADOS[i].legenda(), meio, b.y + 89, 1);
+    tft.drawString(QUADRADOS[i].legenda(), meioX, meioY + 38, 1);
   }
 }
 
