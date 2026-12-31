@@ -1,0 +1,23 @@
+// Os dados que sabemos mostrar e o historico deles (para os graficos).
+#pragma once
+#include "config.h"
+#include "sensores.h"
+
+struct Dado {
+  const char* nome;            // ate uns 6 caracteres: precisa caber em 55 pixels na fonte 2
+  const char* unidade;
+  float Leituras::*campo;
+  uint8_t casas;               // casas decimais
+  const LimitesTemp* limites;  // nullptr = sem limites (o lambda tem os dele)
+};
+extern const Dado DADOS[NUM_DADOS];
+
+// Historico: um valor por segundo, os ultimos 2 minutos. Guardado como inteiro
+// (0.98 com 2 casas vira 98) para gastar menos memoria: ~5 KB ao todo.
+static const uint8_t PONTOS = 120;
+static const int16_t SEM_PONTO = INT16_MIN;
+
+void     historicoLimpar();                       // os dados vao vir de outro lugar
+void     historicoGuardar(const Leituras& l);     // chamar sempre: ele mesmo conta o segundo
+int16_t  historicoPonto(uint8_t dado, uint8_t i); // i = 0 o mais velho, PONTOS - 1 o mais novo
+uint32_t historicoVersao();                       // muda a cada ponto novo

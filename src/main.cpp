@@ -15,7 +15,9 @@
 //   obd.cpp       -> perguntas ao carro pelo adaptador ELM327
 //   bluetooth.cpp -> busca, senha e conexao com o adaptador
 //   painel.cpp    -> cabecalho do painel e layout CLASSICO
-//   quadrados.cpp -> layout QUADRADOS: um quadradinho por dado
+//   quadrados.cpp -> layout QUADRADOS e os da pessoa: um quadrado por dado, com grafico nos maiores
+//   dados.cpp     -> lista dos dados que aparecem nos quadrados e o historico deles
+//   editor.cpp    -> a pessoa monta o proprio layout, arrastando os dados
 //   layouts.cpp   -> lista de layouts e a tela para escolher
 //   conexao.cpp   -> tela inicial: de onde vem os dados e botao PARAMETROS
 //   parametros.cpp-> tela de ajustes
@@ -33,6 +35,7 @@
 #include "sensores.h"
 #include "painel.h"
 #include "layouts.h"
+#include "dados.h"
 #include "toque.h"
 #include "config.h"
 #include "conexao.h"
@@ -57,6 +60,7 @@ void setup() {
 
   mostrarAbertura();
   sensoresIniciar(escolherConexao());
+  historicoLimpar();
   painelIniciar();
 
   Serial.println("Pronto!");
@@ -68,6 +72,7 @@ void loop() {
     if (painelTocouConexao(x, y)) {
       painelEncerrar();        // devolve a memoria: o Bluetooth precisa dela
       sensoresIniciar(escolherConexao());   // de la tambem se abre a tela de parametros
+      historicoLimpar();
       painelIniciar();         // redesenha o painel, ja com os limites atuais
     } else if (painelTocouLayouts(x, y)) {
       painelEncerrar();        // antes da escolha: ainda e o layout antigo

@@ -20,7 +20,13 @@ na placa ESP32 com tela de 2,8" (ILI9341, 240x320).
   - **CLASSICO**: lambda em destaque, óleo e água, descritos abaixo
   - **QUADRADOS**: 20 quadradinhos, um por dado; o que o carro não informa fica cinza, com "nao responde". Lambda, óleo e água mudam de cor pelos
     limites da tela de parâmetros; os outros ficam neutros
-  - **Lambda** em destaque, com AFR (gasolina, 14,7), estado RICA / IDEAL / POBRE e barra de 0,70 a 1,30
+  - **MEU 1 a MEU 4**: montados pela pessoa. Em **LAYOUTS**, toque em **CRIAR** e arraste os dados da direita para a
+    grade (até 12). Arraste entre os lugares para trocar, ou para fora da grade para tirar. Puxe o canto de baixo,
+    à direita, para mudar o tamanho: quadrado maior que um lugar ganha um gráfico de linha dos últimos 2 minutos.
+    **VOLTAR** salva; **EDITAR** muda o layout atual depois
+- O layout também é escolhido na tela inicial, no botão **LAYOUT**
+- No painel:
+  - **Lambda** em destaque (CLASSICO), com AFR (gasolina, 14,7), estado RICA / IDEAL / POBRE e barra de 0,70 a 1,30
   - **Óleo** e **Água** em °C, com estado FRIO / OK / ATENCAO / ALERTA e barra
   - No canto: "SIMULADO" (valores de teste), "AO VIVO" (lendo o carro), "SEM CARRO" (o adaptador responde,
     mas o carro não: ligue a chave) ou "SEM BLUETOOTH" (a conexão caiu: toque em **CONEXAO** e escolha de novo)
@@ -49,7 +55,9 @@ Só é possível um aparelho por vez: desconecte o celular ou o computador do ad
 | `src/sensores.cpp` | De onde vêm os valores: simulados ou do carro |
 | `src/obd.cpp` | Perguntas ao carro pelo adaptador ELM327 |
 | `src/painel.cpp` | Cabeçalho do painel e layout CLASSICO |
-| `src/quadrados.cpp` | Layout QUADRADOS |
+| `src/quadrados.cpp` | Quadrados e gráficos: layout QUADRADOS e os montados pela pessoa |
+| `src/dados.cpp` | Lista dos dados dos quadrados e histórico dos últimos 2 minutos |
+| `src/editor.cpp` | Editor de layouts: arrastar e soltar |
 | `src/layouts.cpp` | Lista de layouts e tela para escolher; em `layouts.h`, como acrescentar um |
 | `src/conexao.cpp` | Tela de conexão: Bluetooth OBD2 ou simulado |
 | `src/bluetooth.cpp` | Busca, senha e conexão Bluetooth |
