@@ -36,19 +36,40 @@ static uint8_t falsosAchados() {
   return min<uint32_t>((millis() - inicioFalso) / 700, NUM_FALSOS);
 }
 
-// Adaptador de mentira: a agua esquenta 1 C por segundo, de 25 ate 90
+// Adaptador de mentira: a agua esquenta 1 C por segundo, de 25 ate 90, e o motor
+// acelera e alivia a cada ~12 s. Sem oleo, como no Honda Fit.
 static bool falsoConectado = false;
 static char falsaResposta[24] = "";
 static const char* falsoTexto = falsaResposta;
 
 static void falsoResponder(const char* pergunta) {
   if (pergunta[0] == '\r') return;
-  if (!strcmp(pergunta, "0105")) {
-    const uint8_t agua = 25 + min<uint32_t>(millis() / 1000, 65);
-    snprintf(falsaResposta, sizeof(falsaResposta), "4105%02X\r>", agua + 40);
+  const uint32_t segundos = millis() / 1000;
+  const float pe = 0.5f + 0.5f * sinf(millis() / 2000.0f);   // 0 = pe fora, 1 = pe no fundo
+  int valor = -1;                                            // ja no formato do carro
+  if      (!strcmp(pergunta, "0104")) valor = 60 + 160 * pe;
+  else if (!strcmp(pergunta, "0105")) valor = 40 + 25 + min<uint32_t>(segundos, 65);
+  else if (!strcmp(pergunta, "0106")) valor = 128 + 8 * sinf(segundos);
+  else if (!strcmp(pergunta, "0107")) valor = 131;
+  else if (!strcmp(pergunta, "010B")) valor = 28 + 60 * pe;
+  else if (!strcmp(pergunta, "010D")) valor = 25 + 60 * pe;
+  else if (!strcmp(pergunta, "010E")) valor = 2 * (64 + 30 - 20 * pe);
+  else if (!strcmp(pergunta, "010F")) valor = 40 + 38 + segundos / 10 % 5;
+  else if (!strcmp(pergunta, "0111")) valor = 25 + 150 * pe;
+  else if (!strcmp(pergunta, "012F")) valor = 158;
+  else if (!strcmp(pergunta, "0146")) valor = 40 + 24;
+
+  if (valor >= 0) {
+    snprintf(falsaResposta, sizeof(falsaResposta), "41%s%02X\r>", pergunta + 2, valor);
+  } else if (!strcmp(pergunta, "010C")) {
+    snprintf(falsaResposta, sizeof(falsaResposta), "410C%04X\r>", (int)(4 * (1000 + 2400 * pe)));
+  } else if (!strcmp(pergunta, "0114")) {                    // rica e pobre, uma vez por segundo
+    snprintf(falsaResposta, sizeof(falsaResposta), "4114%02X80\r>", segundos % 2 ? 150 : 30);
+  } else if (!strcmp(pergunta, "ATRV")) {
+    snprintf(falsaResposta, sizeof(falsaResposta), "13.%dV\r>", (int)(segundos / 3 % 4 + 6));
   } else {
-    strcpy(falsaResposta, !strcmp(pergunta, "0100") ? "4100BE3EB811\r>" :
-                          !strcmp(pergunta, "010F") ? "410F4E\r>" :
+    // A mascara diz quais dos dados de 01 a 20 existem: os de cima
+    strcpy(falsaResposta, !strcmp(pergunta, "0100") ? "41001E3E9001\r>" :
                           pergunta[0] == 'A'        ? "OK\r>" : "NO DATA\r>");
   }
   falsoTexto = falsaResposta;

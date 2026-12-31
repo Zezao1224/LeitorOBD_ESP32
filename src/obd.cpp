@@ -4,10 +4,11 @@
 //   O valor vem em hexadecimal: 0x63 = 99, menos 40 = 59 C.
 //
 // Testado em um Honda Fit: informa agua (05) e ar (0F), mas nao oleo (5C).
-// Cada resposta leva ~0,3 s.
+// Cada resposta leva ~0,3 s, entao nao da para perguntar tudo toda hora: veja ORDEM.
 
 #include <Arduino.h>
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include "bluetooth.h"
 #include "obd.h"
@@ -29,25 +30,54 @@ struct Consulta {
   const char* inicioResposta;
   float valor;
   uint32_t quando;
-  bool lido;        // ja respondeu alguma vez
-  bool existe;      // false = este carro nao tem o sensor
+  bool lido;           // ja respondeu alguma vez
+  uint8_t tentativas;  // sem resposta, enquanto nunca respondeu
 };
-enum { AGUA, AR, OLEO, NUM_CONSULTAS };
-static Consulta consultas[NUM_CONSULTAS] = {
-  { "0105", "4105", 0, 0, false, true },
-  { "010F", "410F", 0, 0, false, true },
-  { "015C", "415C", 0, 0, false, true },
+static Consulta consultas[NUM_DADOS_OBD] = {   // na ordem de DadoObd
+  { "010C", "410C" },
+  { "010D", "410D" },
+  { "0114", "4114" },
+  { "0105", "4105" },
+  { "010F", "410F" },
+  { "015C", "415C" },
+  { "0104", "4104" },
+  { "0111", "4111" },
+  { "010B", "410B" },
+  { "010E", "410E" },
+  { "ATRV", "" },      // quem mede a bateria e o adaptador; responde "13.9V"
+  { "0106", "4106" },
+  { "0107", "4107" },
+  { "012F", "412F" },
+  { "0144", "4144" },
+  { "0146", "4146" },
+  { "013C", "413C" },
+  { "0149", "4149" },
+  { "015E", "415E" },
 };
 
-static const uint32_t VALIDADE_MS = 3000;       // valor mais velho que isso nao e mostrado
+// Uma volta: os tres dados rapidos e dois dos lentos (cada vez outros dois).
+// Volta de 5 perguntas = ~1,5 s. Cada lento que o carro tem soma ~0,75 s ao
+// intervalo dos lentos: com 8 deles sao ~6 s, com todos os 16, ~12 s.
+static const DadoObd LENTO = NUM_DADOS_OBD;
+static const DadoObd ORDEM[] = { OBD_ROTACAO, LENTO, OBD_VELOCIDADE, LENTO, OBD_SONDA };
+static const uint8_t NUM_ORDEM = sizeof(ORDEM) / sizeof(ORDEM[0]);
+
+// Valor mais velho que isso nao e mostrado. Da para perder uma volta sem piscar.
+static const uint32_t VALIDADE_RAPIDO_MS = 5000;
+static const uint32_t VALIDADE_LENTO_MS = 40000;
+static const uint32_t CARRO_MUDO_MS = 8000;     // sem nenhuma resposta: nada mais vale
+static const uint8_t  MAX_TENTATIVAS = 3;       // sem nunca responder: o carro nao tem
 static const uint32_t ESPERA_MS = 3000;
 static const uint32_t ESPERA_CARRO_MS = 20000;  // testar todos os protocolos demora
 static const uint8_t  MAX_FALHAS = 4;           // seguidas, antes de recomecar do zero
 
 static EstadoObd estado = EstadoObd::PREPARANDO;
 static uint8_t passo = 0;                       // no PREPARO e, depois dele, nas consultas
+static uint8_t vez = 0;                         // posicao na ORDEM
+static uint8_t lento = OBD_AGUA;                // proximo dos lentos
 static uint8_t falhas = 0;
 static bool preparado = false, esperando = false;
+static uint32_t ultimaResposta = 0;             // do carro, nao do adaptador
 static uint32_t enviadoEm = 0, pausaDesde = 0, pausaMs = 0;
 static char resposta[96];
 static uint8_t tamanho = 0;
@@ -61,7 +91,7 @@ static void recomecar() {
   estado = EstadoObd::PREPARANDO;
   preparado = esperando = false;
   passo = falhas = 0;
-  consultas[OLEO].existe = true;
+  for (Consulta& c : consultas) c.tentativas = 0;
   pausar(500);
 }
 
@@ -83,20 +113,66 @@ static int hex(char c) {
   return -1;
 }
 
-// "410563" -> 59. Devolve false em "NODATA", resposta cortada etc.
-static bool lerTemperatura(const char* inicio, float& valor) {
-  const char* p = strstr(resposta, inicio);
-  if (!p) return false;
-  p += strlen(inicio);
+// "63" -> 99, ou -1 se nao for um numero
+static int lerByte(const char* p) {
   const int alto = hex(p[0]);
   const int baixo = alto < 0 ? -1 : hex(p[1]);
-  if (baixo < 0) return false;
-  valor = alto * 16 + baixo - 40;
-  return true;
+  return baixo < 0 ? -1 : alto * 16 + baixo;
+}
+
+// "410563" -> 59. Devolve false em "NODATA", resposta cortada etc.
+static bool lerValor(uint8_t dado, float& valor) {
+  if (dado == OBD_TENSAO) {
+    char* fim;
+    valor = strtof(resposta, &fim);
+    return fim != resposta && *fim == 'V';
+  }
+
+  const char* p = strstr(resposta, consultas[dado].inicioResposta);
+  if (!p) return false;
+  p += strlen(consultas[dado].inicioResposta);
+  const int a = lerByte(p);
+  if (a < 0) return false;
+
+  // Alguns valores ocupam dois bytes (b = -1 se o segundo nao veio)
+  const int b = lerByte(p + 2);
+  const int ab = a * 256 + b;
+  switch (dado) {
+    case OBD_ROTACAO:     valor = ab / 4.0f;          return b >= 0;
+    case OBD_LAMBDA_ALVO: valor = ab / 32768.0f;      return b >= 0;
+    case OBD_CATALISADOR: valor = ab / 10.0f - 40;    return b >= 0;
+    case OBD_CONSUMO:     valor = ab / 20.0f;         return b >= 0;
+    case OBD_AGUA:
+    case OBD_AR:
+    case OBD_FORA:
+    case OBD_OLEO:        valor = a - 40;             return true;
+    case OBD_CARGA:
+    case OBD_TANQUE:
+    case OBD_PEDAL:
+    case OBD_BORBOLETA:   valor = a * 100 / 255.0f;   return true;
+    case OBD_CORRECAO_CURTA:
+    case OBD_CORRECAO_LONGA: valor = a * 100 / 128.0f - 100; return true;
+    case OBD_AVANCO:      valor = a / 2.0f - 64;      return true;
+    case OBD_SONDA:       valor = a / 200.0f;         return true;
+    default:              valor = a;                  return true;   // velocidade e coletor
+  }
+}
+
+// A rotacao nunca e descartada (todo carro com OBD2 tem): e ela que
+// percebe a chave desligada, mesmo se nada mais tiver respondido.
+static bool existe(uint8_t dado) {
+  return dado == OBD_ROTACAO || consultas[dado].tentativas < MAX_TENTATIVAS;
 }
 
 static void proximaConsulta() {
-  do passo = (passo + 1) % NUM_CONSULTAS; while (!consultas[passo].existe);
+  do {
+    vez = (vez + 1) % NUM_ORDEM;
+    passo = ORDEM[vez];
+    if (passo == LENTO) {
+      passo = lento;
+      if (++lento == NUM_DADOS_OBD) lento = OBD_AGUA;
+    }
+  } while (!existe(passo));
 }
 
 static void tratarPreparo(bool chegou) {
@@ -107,7 +183,8 @@ static void tratarPreparo(bool chegou) {
   }
   if (strstr(resposta, "4100")) {
     preparado = true;
-    passo = falhas = 0;
+    vez = falhas = 0;
+    passo = ORDEM[0];
     estado = EstadoObd::LENDO;
     return;
   }
@@ -119,20 +196,25 @@ static void tratarPreparo(bool chegou) {
 static void tratarConsulta(bool chegou) {
   Consulta& c = consultas[passo];
   float valor;
-  if (lerTemperatura(c.inicioResposta, valor)) {
+  if (lerValor(passo, valor)) {
     c.valor = valor;
     c.quando = millis();
     c.lido = true;
-    falhas = 0;
-    Serial.printf("OBD %s = %.0f C\n", c.pergunta, valor);
+    if (passo != OBD_TENSAO) {     // o adaptador responde a tensao mesmo sem o carro
+      falhas = 0;
+      ultimaResposta = millis();
+    }
+    Serial.printf("OBD %s = %.2f\n", c.pergunta, valor);
   } else if (!chegou) {
     recomecar();                   // sem o ">" nao da para saber de quem e a proxima resposta
     return;
-  } else if (passo == OLEO && !c.lido) {
-    c.existe = false;              // a maioria dos carros nao informa
+  } else if (!c.lido && passo != OBD_ROTACAO) {
+    c.tentativas++;                // talvez o carro nao tenha
   } else if (++falhas >= MAX_FALHAS) {
     recomecar();
     return;
+  } else if (falhas == 1) {
+    return;                        // "NO DATA" passageiro: pergunta de novo ja
   }
   proximaConsulta();
 }
@@ -174,10 +256,9 @@ void obdAtualizar() {
 EstadoObd obdEstado() { return estado; }
 
 // Valor velho nao vale: melhor "sem dado" do que uma temperatura congelada
-static float valorAtual(const Consulta& c) {
-  return (c.lido && millis() - c.quando <= VALIDADE_MS) ? c.valor : NAN;
-}
-
-TemperaturasObd obdTemperaturas() {
-  return { valorAtual(consultas[AGUA]), valorAtual(consultas[AR]), valorAtual(consultas[OLEO]) };
+float obdValor(DadoObd dado) {
+  const Consulta& c = consultas[dado];
+  const uint32_t validade = dado < OBD_AGUA ? VALIDADE_RAPIDO_MS : VALIDADE_LENTO_MS;
+  if (millis() - ultimaResposta > CARRO_MUDO_MS) return NAN;
+  return (c.lido && millis() - c.quando <= validade) ? c.valor : NAN;
 }
