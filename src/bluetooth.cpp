@@ -547,7 +547,9 @@ void btManterConectado() {
 }
 
 bool btConectado() {
-  return noSimulador() ? falsoConectado : bt.connected();
+  if (noSimulador()) return falsoConectado;
+  // Com o Bluetooth desligado, bt.connected() trava e reinicia a placa
+  return btStarted() && bt.connected();
 }
 
 void btEscrever(const char* texto) {
